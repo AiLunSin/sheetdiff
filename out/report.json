@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "generator": "sheetdiff",
+  "generated_at": "2026-11-28T12:50:36+08:00",
+  "base": "examples\\items_v1.xlsx",
+  "target": "examples\\items_v2.xlsx",
+  "changed": true,
+  "structural": true,
+  "summary": {
+    "sheets": 2,
+    "sheets_changed": 2,
+    "columns_added": 1,
+    "columns_removed": 1,
+    "columns_renamed": 1,
+    "rows_added": 4,
+    "rows_removed": 2,
+    "rows_modified": 16,
+    "cells_changed": 16,
+    "type_drifts": 1,
+    "duplicate_keys": 0
+  },
+  "sheets": [
+    {
+      "name": "道具配置",
+      "status": "modified",
+      "row_count_before": 300,
+      "row_count_after": 301,
+      "columns_added": [
+        "稀有度"
+      ],
+      "columns_removed": [
+        "排序"
+      ],
+      "columns_renamed": [
+        [
+          "售价",
+          "价格"
+        ]
+      ],
+      "columns_moved": false,
+      "rows_added": [
+        {
+          "ID": 301,
+          "名称": "魔法书·限定",
+          "类型": "消耗品",
+          "品质": "史诗",
+          "稀有度": "传说",
+          "攻击力": 304,
+          "价格": 1097.7,
+          "描述": "活动限定道具",
+          "上架状态": "是",
+          "更新时间": null
+        },
+        {
+          "ID": 302,
+          "名称": "护身符·限定",
+          "类型": "消耗品",
+          "品质": "史诗",
+          "稀有度": "传说",
+          "攻击力": 385,
+          "价格": 1946.84,
+          "描述": "活动限定道具",
+          "上架状态": "是",
+          "更新时间": null
+        },
+        {
+          "ID": 303,
+          "名称": "力量药剂·限定",
+          "类型": "消耗品",
+          "品质": "史诗",
+          "稀有度": "传说",
+          "攻击力": 116,
+          "价格": 547.45,
+          "描述": "活动限定道具",
+          "上架状态": "是",
+          "更新时间": null
+        }
+      ],
+      "rows_removed": [
+        {
+          "ID": 7,
+          "名称": "火球术卷轴",
+          "类型": "防具",
+          "品质": "稀有",
+          "攻击力": 22,
+          "售价": 731.7,
+          "描述": "攻击+69，持续2秒",
+          "上架状态": "是",
+          "排序": 70,
+          "更新时间": "2026-01-05"
+        },
+        {
+          "ID": 42,
+          "名称": "解毒剂·42",
+          "类型": "防具",
+          "品质": "稀有",
+          "攻击力": 111,
+          "售价": 968.05,
+          "描述": "攻击+75，持续1秒",
+          "上架状态": "是",
+          "排序": 420,
+          "更新时间": "2026-01-05"
+        }
+      ],
+      "rows_modified": 14,
+      "rows_reordered": false,
+      "cells": [
+        {
+          "row": "11",
+          "column": "价格",
+          "before": 672.8,
+          "after": 773.72,
+          "kind": "value"
+        },
+        {
+          "row": "16",
+          "column": "攻击力",
+          "before": 126,
+          "after": "127",
+          "kind": "type"
+        },
+        {
+          "row": "24",
+          "column": "价格",
+          "before": 953.01,
+          "after": 1095.96,
+          "kind": "value"
+        },
+        {
+          "row": "38",
+          "column": "价格",
+          "before": 654.97,
+          "after": 753.22,
+          "kind": "value"
+        },
+        {
+          "row": "57",
+          "column": "价格",
+          "before": 556.45,
+          "after": 639.92,
+          "kind": "value"
+        },
+        {
+          "row": "60",
+          "column": "名称",
+          "before": "长弓·60",
+          "after": "圣光·长弓·60",
+          "kind": "value"
+        },
+        {
+          "row": "66",
+          "column": "价格",
+          "before": 186.6,
+          "after": 214.59,
+          "kind": "value"
+        },
+        {
+          "row": "91",
+          "column": "价格",
+          "before": 395.7,
+          "after": 455.05,
+          "kind": "value"
+        },
+        {
+          "row": "120",
+          "column": "价格",
+          "before": 55.02,
+          "after": 63.27,
+          "kind": "value"
+        },
+        {
+          "row": "148",
+          "column": "价格",
+          "before": 932.39,
+          "after": 1072.25,
+          "kind": "value"
+        },
+        {
+          "row": "177",
+          "column": "价格",
+          "before": 755.86,
+          "after": 869.24,
+          "kind": "value"
+        },
+        {
+          "row": "205",
+          "column": "价格",
+          "before": 922.83,
+          "after": 1061.25,
+          "kind": "value"
+        },
+        {
+          "row": "260",
+          "column": "价格",
+          "before": 293.72,
+          "after": 337.78,
+          "kind": "value"
+        },
+        {
+          "row": "3",
+          "column": "价格",
+          "before": 102.66,
+          "after": 118.06,
+          "kind": "value"
+        }
+      ],
+      "duplicate_keys": [],
+      "type_drifts": [
+        [
+          "攻击力",
+          "number",
+          "text"
+        ]
+      ],
+      "structural": true
+    },
+    {
+      "name": "关卡配置",
+      "status": "modified",
+      "row_count_before": 8,
+      "row_count_after": 9,
+      "columns_added": [],
+      "columns_removed": [],
+      "columns_renamed": [],
+      "columns_moved": false,
+      "rows_added": [
+        {
+          "ID": "L09",
+          "名称": "虚空回廊",
+          "推荐等级": 42,
+          "奖励金币": 5600,
+          "首通奖励": "虚空结晶"
+        }
+      ],
+      "rows_removed": [],
+      "rows_modified": 2,
+      "rows_reordered": false,
+      "cells": [
+        {
+          "row": "L03",
+          "column": "奖励金币",
+          "before": 420,
+          "after": 520,
+          "kind": "value"
+        },
+        {
+          "row": "L07",
+          "column": "推荐等级",
+          "before": 28,
+          "after": 30,
+          "kind": "value"
+        }
+      ],
+      "duplicate_keys": [],
+      "type_drifts": [],
+      "structural": true
+    }
+  ]
+}

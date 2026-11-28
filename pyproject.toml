@@ -1,0 +1,82 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sheetdiff"
+# 版本号唯一来源是 sheetdiff/_version.py，构建时由 setuptools 静态读取，
+# 避免 pyproject 与包内 __version__ 两处手改导致漂移。
+dynamic = ["version"]
+description = "Key-aligned spreadsheet diff: reordered rows and renamed columns are not changes."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "sheetdiff contributors" }]
+keywords = [
+  "excel",
+  "xlsx",
+  "csv",
+  "diff",
+  "spreadsheet",
+  "config-table",
+  "ci",
+  "github-action",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  # PEP 639：用了 SPDX license 表达式后，不能再写 License :: classifier
+  "Natural Language :: Chinese (Simplified)",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Office/Business :: Financial :: Spreadsheet",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Version Control :: Git",
+  "Topic :: Utilities",
+]
+dependencies = ["openpyxl>=3.1"]
+
+[project.optional-dependencies]
+# 运行时只需要 openpyxl；下面是开发与发布用的工具链。
+dev = ["pytest>=7", "ruff>=0.6", "mypy>=1.11"]
+release = ["build>=1.2", "twine>=5"]
+
+[project.scripts]
+sheetdiff = "sheetdiff.cli:main"
+
+# --- 发布前必须把 OWNER 换成真实的 GitHub 用户/组织名（见 docs/releasing.md）---
+[project.urls]
+Homepage = "https://github.com/OWNER/sheetdiff"
+Source = "https://github.com/OWNER/sheetdiff"
+Issues = "https://github.com/OWNER/sheetdiff/issues"
+Changelog = "https://github.com/OWNER/sheetdiff/blob/main/CHANGELOG.md"
+"CI" = "https://github.com/OWNER/sheetdiff/actions/workflows/ci.yml"
+
+# --- 工具配置：预置好，避免多个工作流争抢这个文件 ---
+[tool.ruff]
+line-length = 110
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.9"
+files = ["sheetdiff"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+
+[tool.setuptools]
+packages = ["sheetdiff"]
+
+[tool.setuptools.dynamic]
+version = { attr = "sheetdiff._version.__version__" }

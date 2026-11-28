@@ -1,0 +1,214 @@
+name: release
+
+# 发布流程：打 tag -> 校验 -> 构建 -> 发布到 PyPI（OIDC 信任发布，无需 token）-> GitHub Release
+#
+# 前置条件（只需配置一次，见 docs/releasing.md）：
+#   1. PyPI 项目页 -> Publishing -> 添加 “pending publisher”：
+#      owner / repo / workflow = release.yml / environment = pypi
+#   2. TestPyPI 同理，environment = testpypi
+#   3. GitHub 仓库 Settings -> Environments 建 pypi、testpypi（可加人工审批）
+#
+# 手动演练：Actions -> release -> Run workflow（选 testpypi），只发 TestPyPI，不动正式包。
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Publish target for this manual run
+        type: choice
+        options:
+          - none
+          - testpypi
+        default: none
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify, test and build
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 版本号唯一来源是 sheetdiff/_version.py；tag 必须与之严格一致，
+      # 否则会出现 “tag 是 v0.3.0、PyPI 上却是 0.2.0” 这种无法撤销的事故。
+      - name: Check tag matches package version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(python - <<'PY'
+          import pathlib
+          import re
+
+          text = pathlib.Path("sheetdiff/_version.py").read_text(encoding="utf-8")
+          match = re.search(r'^__version__\s*=\s*"([^"]+)"', text, re.MULTILINE)
+          if not match:
+              raise SystemExit("cannot find __version__ in sheetdiff/_version.py")
+          print(match.group(1))
+          PY
+          )"
+          echo "package version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          if [ "$REF_TYPE" = "tag" ]; then
+            expected="${TAG#v}"
+            if [ "$version" != "$expected" ]; then
+              echo "::error::tag '$TAG' says '$expected' but sheetdiff/_version.py says '$version'."
+              echo "::error::bump sheetdiff/_version.py (and CHANGELOG.md) before tagging, or tag the right commit."
+              exit 1
+            fi
+            echo "tag '$TAG' matches package version '$version'"
+          else
+            echo "::warning::not a tag build ($REF_TYPE/$TAG) — skipping tag check, publishing only to TestPyPI"
+          fi
+
+      - name: Unit tests
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m unittest discover -s tests -v
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build
+          python -m twine check --strict dist/*
+
+      # 装一次产物再冒烟：确认 entry point、依赖与退出码都真的来自这个 wheel。
+      - name: Smoke test the wheel
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/smoke"
+          "$RUNNER_TEMP/smoke/bin/python" -m pip install --quiet dist/*.whl
+          installed="$("$RUNNER_TEMP/smoke/bin/python" -c 'import importlib.metadata as m; print(m.version("sheetdiff"))')"
+          expected="${{ steps.version.outputs.version }}"
+          if [ "$installed" != "$expected" ]; then
+            echo "::error::built metadata says '$installed' but source says '$expected'"
+            exit 1
+          fi
+          "$RUNNER_TEMP/smoke/bin/sheetdiff" --version
+          python examples/make_demo.py
+          set +e
+          "$RUNNER_TEMP/smoke/bin/sheetdiff" examples/items_v1.xlsx examples/items_v2.xlsx \
+            --key "道具配置:ID" --fail-on any --quiet
+          code=$?
+          set -e
+          if [ "$code" -ne 1 ]; then
+            echo "::error::expected exit code 1 for a real difference, got $code"
+            exit 1
+          fi
+          "$RUNNER_TEMP/smoke/bin/sheetdiff" examples/items_v2.xlsx examples/items_v2.xlsx \
+            --key "道具配置:ID" --fail-on any --quiet
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/sheetdiff
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist/
+          print-hash: true
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/sheetdiff
+    permissions:
+      id-token: write # Trusted Publishing（OIDC）
+      contents: read
+      attestations: write # PEP 740 来源证明
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+          print-hash: true
+          attestations: true
+
+  github-release:
+    name: Create GitHub Release
+    needs: [verify, publish-pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" dist/* \
+            --title "sheetdiff $TAG" \
+            --verify-tag \
+            --generate-notes
+          # 生成的发布说明后面补一行 PyPI 链接（--notes 与 --generate-notes 同时用会互相覆盖）
+          body="$(gh release view "$TAG" --json body --jq .body)"
+          printf '%s\n\nPyPI: https://pypi.org/project/sheetdiff/%s/\n' "$body" "$VERSION" \
+            > "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+
+      - name: Job summary
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          {
+            echo "### sheetdiff $VERSION published"
+            echo
+            echo "- PyPI: https://pypi.org/project/sheetdiff/$VERSION/"
+            echo "- artifacts: sdist + wheel (attached to the release)"
+          } >> "$GITHUB_STEP_SUMMARY"

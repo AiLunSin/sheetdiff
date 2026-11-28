@@ -1,0 +1,17 @@
+.tmp/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+out/*.png
+
+# pip 在项目根目录留下的临时目录（并发安装时常见）
+pip-build-tracker-*/
+pip-ephem-wheel-cache-*/
+pip-install-*/
+pip-metadata-*/
+pip-unpack-*/
+
+# 本地 Agent 工作记忆，不属于交付物
+.workbuddy/

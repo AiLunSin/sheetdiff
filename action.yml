@@ -1,0 +1,272 @@
+name: sheetdiff
+description: Key-aligned spreadsheet diff with structural gating, for CI
+author: sheetdiff contributors
+
+branding:
+  icon: grid
+  color: blue
+
+inputs:
+  base:
+    description: Baseline file (.xlsx, .xlsm or .csv), relative to the workspace
+    required: true
+  target:
+    description: Target file (.xlsx, .xlsm or .csv), relative to the workspace
+    required: true
+  key:
+    description: 'Primary key, e.g. "道具表:ID" or "ID". Put several keys on separate lines.'
+    required: false
+    default: ""
+  ignore-column:
+    description: Column to ignore, e.g. 更新时间. Put several columns on separate lines.
+    required: false
+    default: ""
+  ignore-sheet:
+    description: Sheet to ignore. Put several sheets on separate lines.
+    required: false
+    default: ""
+  tolerance:
+    description: Numeric comparison tolerance (empty = tool default, 1e-9)
+    required: false
+    default: ""
+  min-similarity:
+    description: Row pairing threshold when no key is given (empty = tool default, 0.6)
+    required: false
+    default: ""
+  header-row:
+    description: 1-based row index of the header (empty = first non-empty row)
+    required: false
+    default: ""
+  max-rows:
+    description: Read at most this many data rows per sheet (empty = unlimited)
+    required: false
+    default: ""
+  case-sensitive:
+    description: Treat text as case-sensitive (default false, i.e. "A" = "a")
+    required: false
+    default: "false"
+  strict-types:
+    description: Treat text "1" and number 1 as different (default false)
+    required: false
+    default: "false"
+  include-formulas:
+    description: Compare formula text as well as values (default true)
+    required: false
+    default: "true"
+  fail-on:
+    description: Exit non-zero on "any", "structural" or "none"
+    required: false
+    default: structural
+  html:
+    description: Path of the HTML report (empty = do not render)
+    required: false
+    default: sheetdiff-report.html
+  json:
+    description: Path of the JSON report (empty = keep it internal)
+    required: false
+    default: sheetdiff-report.json
+  xlsx:
+    description: Path of the XLSX diff workbook (empty = do not render)
+    required: false
+    default: ""
+  python-version:
+    description: Python version used to run sheetdiff
+    required: false
+    default: "3.12"
+
+outputs:
+  changed:
+    description: '"true" when the two files differ, "false" otherwise (reported even with fail-on: none)'
+    value: ${{ steps.run.outputs.changed }}
+  structural:
+    description: '"true" when columns/rows/keys/types changed, not just values'
+    value: ${{ steps.run.outputs.structural }}
+  html:
+    description: Path of the HTML report, when rendered
+    value: ${{ steps.run.outputs.html }}
+  json:
+    description: Path of the JSON report, when rendered
+    value: ${{ steps.run.outputs.json }}
+  xlsx:
+    description: Path of the XLSX report, when rendered
+    value: ${{ steps.run.outputs.xlsx }}
+
+runs:
+  using: composite
+  steps:
+    # Fail fast, before spending time on Python setup and install.
+    - name: Validate inputs
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        TARGET: ${{ inputs.target }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        set -uo pipefail
+        fail() { echo "::error::$1"; exit 1; }
+
+        [ -n "$BASE" ] || fail "input 'base' is empty"
+        [ -n "$TARGET" ] || fail "input 'target' is empty"
+        [ -f "$BASE" ] || fail "base file not found: '$BASE' (workspace: '$GITHUB_WORKSPACE', cwd: '$PWD')"
+        [ -f "$TARGET" ] || fail "target file not found: '$TARGET' (workspace: '$GITHUB_WORKSPACE', cwd: '$PWD')"
+
+        case "$FAIL_ON" in
+          any|structural|none) ;;
+          *) fail "input 'fail-on' must be one of any|structural|none, got: '$FAIL_ON'" ;;
+        esac
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install sheetdiff
+      shell: bash
+      env:
+        PYTHONUTF8: "1"
+      # Installs this action's own checkout, so `uses: owner/sheetdiff@v1.2.0`
+      # runs exactly the code at that tag.
+      run: |
+        python -m pip install --quiet --disable-pip-version-check \
+          --retries 3 --timeout 60 "$GITHUB_ACTION_PATH"
+
+    - name: Diff
+      id: run
+      shell: bash
+      env:
+        PYTHONUTF8: "1"
+        PYTHONIOENCODING: utf-8
+        BASE: ${{ inputs.base }}
+        TARGET: ${{ inputs.target }}
+        KEYS: ${{ inputs.key }}
+        IGNORED_COLUMNS: ${{ inputs.ignore-column }}
+        IGNORED_SHEETS: ${{ inputs.ignore-sheet }}
+        TOLERANCE: ${{ inputs.tolerance }}
+        MIN_SIMILARITY: ${{ inputs.min-similarity }}
+        HEADER_ROW: ${{ inputs.header-row }}
+        MAX_ROWS: ${{ inputs.max-rows }}
+        CASE_SENSITIVE: ${{ inputs.case-sensitive }}
+        STRICT_TYPES: ${{ inputs.strict-types }}
+        INCLUDE_FORMULAS: ${{ inputs.include-formulas }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        HTML: ${{ inputs.html }}
+        JSON: ${{ inputs.json }}
+        XLSX: ${{ inputs.xlsx }}
+      run: |
+        set -uo pipefail
+
+        # The tool is always asked for --fail-on any: its exit code then tells us
+        # "did anything change". The requested policy is applied below, so that
+        # `fail-on: none` still reports a truthful `changed` output.
+        internal_json="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/sheetdiff-internal.json"
+        json_path="${JSON:-$internal_json}"
+
+        args=( "$BASE" "$TARGET" --fail-on any --json "$json_path" )
+
+        # One entry per line; tolerate CRLF coming from Windows callers.
+        while IFS= read -r key; do
+          key="${key%$'\r'}"
+          key="${key#"${key%%[![:space:]]*}"}"
+          key="${key%"${key##*[![:space:]]}"}"
+          [ -n "$key" ] && args+=( --key "$key" )
+        done <<< "$KEYS"
+
+        while IFS= read -r column; do
+          column="${column%$'\r'}"
+          [ -n "$column" ] && args+=( --ignore-column "$column" )
+        done <<< "$IGNORED_COLUMNS"
+
+        while IFS= read -r sheet; do
+          sheet="${sheet%$'\r'}"
+          [ -n "$sheet" ] && args+=( --ignore-sheet "$sheet" )
+        done <<< "$IGNORED_SHEETS"
+
+        [ -n "$TOLERANCE" ] && args+=( --tolerance "$TOLERANCE" )
+        [ -n "$MIN_SIMILARITY" ] && args+=( --min-similarity "$MIN_SIMILARITY" )
+        [ -n "$HEADER_ROW" ] && args+=( --header-row "$HEADER_ROW" )
+        [ -n "$MAX_ROWS" ] && args+=( --max-rows "$MAX_ROWS" )
+        [ "$CASE_SENSITIVE" = "true" ] && args+=( --case-sensitive )
+        [ "$STRICT_TYPES" = "true" ] && args+=( --strict-types )
+        [ "$INCLUDE_FORMULAS" = "false" ] && args+=( --no-formulas )
+
+        # Report paths: create parent dirs; an empty value means "do not render".
+        for pair in "html:$HTML" "xlsx:$XLSX"; do
+          slot="${pair%%:*}"
+          path="${pair#*:}"
+          path="${path%$'\r'}"
+          if [ -n "$path" ]; then
+            parent="$(dirname "$path")"
+            [ "$parent" = "." ] || mkdir -p "$parent"
+            args+=( "--$slot" "$path" )
+          fi
+        done
+
+        log="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/sheetdiff.log"
+        set +e
+        sheetdiff "${args[@]}" 2>&1 | tee "$log"
+        code="${PIPESTATUS[0]}"
+        set -e
+
+        if [ "$code" -eq 2 ]; then
+          {
+            echo "### sheetdiff: \`$BASE\` → \`$TARGET\`"
+            echo
+            echo "**Exit code 2** — usage, read or write error."
+            echo
+            echo '```text'
+            cat "$log"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          echo "::error::sheetdiff exited with code 2 (usage, read or write error)"
+          exit 2
+        fi
+
+        changed=false
+        [ "$code" -eq 1 ] && changed=true
+
+        # `structural` is read from the JSON report: the exit code alone cannot
+        # tell "value changed" from "shape changed". On a missing/unreadable
+        # report we fall back to value-level (the safe answer for a gate).
+        structural="$(python -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print("true" if d.get("structural") else "false")' "$json_path" 2>/dev/null || echo false)"
+
+        case "$FAIL_ON" in
+          none) job_code=0 ;;
+          structural) if [ "$structural" = "true" ]; then job_code=1; else job_code=0; fi ;;
+          *) if [ "$changed" = "true" ]; then job_code=1; else job_code=0; fi ;;
+        esac
+
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          {
+            echo "### sheetdiff: \`$BASE\` → \`$TARGET\`"
+            echo
+            if [ "$changed" = "true" ] && [ "$structural" = "true" ]; then
+              echo "**Changed (structural + values)** — gated by \`fail-on: $FAIL_ON\`."
+            elif [ "$changed" = "true" ]; then
+              echo "**Changed (values only)** — gated by \`fail-on: $FAIL_ON\`."
+            else
+              echo "**No difference.**"
+            fi
+            if [ -n "$HTML" ]; then echo "- html: \`$HTML\`"; fi
+            if [ -n "$JSON" ]; then echo "- json: \`$JSON\`"; fi
+            if [ -n "$XLSX" ]; then echo "- xlsx: \`$XLSX\`"; fi
+            echo
+            echo '```text'
+            cat "$log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+        echo "changed=$changed" >> "$GITHUB_OUTPUT"
+        echo "structural=$structural" >> "$GITHUB_OUTPUT"
+        if [ -n "$HTML" ]; then echo "html=$HTML" >> "$GITHUB_OUTPUT"; fi
+        if [ -n "$JSON" ]; then echo "json=$JSON" >> "$GITHUB_OUTPUT"; fi
+        if [ -n "$XLSX" ]; then echo "xlsx=$XLSX" >> "$GITHUB_OUTPUT"; fi
+
+        if [ "$job_code" -eq 1 ]; then
+          if [ "$structural" = "true" ]; then
+            echo "::error::sheetdiff detected structural differences (fail-on: $FAIL_ON)"
+          else
+            echo "::error::sheetdiff detected value differences (fail-on: $FAIL_ON)"
+          fi
+        fi
+        exit "$job_code"

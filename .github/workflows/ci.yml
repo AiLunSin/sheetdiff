@@ -1,0 +1,116 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.9", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: python -m pip install --upgrade pip && python -m pip install -e .
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+  end-to-end:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e .
+      - name: Build demo workbooks
+        run: python examples/make_demo.py
+      - name: Diff must report changes and exit 1
+        run: |
+          set +e
+          sheetdiff examples/items_v1.xlsx examples/items_v2.xlsx \
+            --key "道具配置:ID" --key "关卡配置:ID" \
+            --html out/report.html --json out/report.json --xlsx out/report.xlsx
+          code=$?
+          set -e
+          test "$code" -eq 1
+      - name: Identical files must exit 0
+        run: sheetdiff examples/items_v2.xlsx examples/items_v2.xlsx --key "道具配置:ID"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sheetdiff-report
+          path: out/
+
+  # 用 ./ 引用根目录的 action.yml，证明 Action 封装本身能跑：
+  # 参数装配、退出码、outputs、报告落盘、输入校验，全部走真实执行路径。
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Diff with changes must fail the gate
+        id: changed
+        continue-on-error: true
+        uses: ./
+        with:
+          base: examples/items_v1.xlsx
+          target: examples/items_v2.xlsx
+          key: |
+            道具配置:ID
+            关卡配置:ID
+          ignore-column: 更新时间
+          fail-on: structural
+          html: out/action.html
+          json: out/action.json
+
+      - name: Gate must report failure
+        if: steps.changed.outcome != 'failure'
+        run: |
+          echo "::error::action should have failed on a structural change"
+          exit 1
+
+      - name: Outputs must be populated
+        run: |
+          test "${{ steps.changed.outputs.changed }}" = "true"
+          test "${{ steps.changed.outputs.structural }}" = "true"
+          test "${{ steps.changed.outputs.html }}" = "out/action.html"
+          test -f out/action.html
+
+      - name: Identical files must pass the gate
+        id: same
+        uses: ./
+        with:
+          base: examples/items_v2.xlsx
+          target: examples/items_v2.xlsx
+          key: 道具配置:ID
+          fail-on: structural
+          html: ""
+          json: ""
+
+      - name: Outputs must report no change
+        run: |
+          test "${{ steps.same.outputs.changed }}" = "false"
+          test "${{ steps.same.outputs.structural }}" = "false"
+
+      - name: Missing file must fail with a clear message
+        id: missing
+        continue-on-error: true
+        uses: ./
+        with:
+          base: examples/does-not-exist.xlsx
+          target: examples/items_v2.xlsx
+
+      - name: Validation must fail
+        if: steps.missing.outcome != 'failure'
+        run: |
+          echo "::error::action should have rejected a missing base file"
+          exit 1
