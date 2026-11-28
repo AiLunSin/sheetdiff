@@ -11,7 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # ubuntu-latest 已滚到 26.04，Python 3.9 在该镜像上没有可安装的构建；
+        # 固定 22.04 让 3.9–3.13 全都能装，避免镜像漂移把 CI 弄红。
+        os: [ubuntu-22.04, windows-latest, macos-latest]
         python-version: ["3.9", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4

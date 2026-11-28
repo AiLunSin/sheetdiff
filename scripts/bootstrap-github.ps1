@@ -47,6 +47,14 @@ function Step([string]$Name) {
 try {
     Step "检查 gh CLI"
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+        # winget 装完 PATH 只对新登录的会话生效，这里兜一下默认安装位置
+        $fallback = Join-Path $env:ProgramFiles "GitHub CLI\gh.exe"
+        if (Test-Path $fallback) {
+            $env:Path = (Split-Path $fallback) + ";" + $env:Path
+            Write-Host "在默认安装位置找到 gh：$fallback"
+        }
+    }
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
         Write-Host "本机没有 gh。装一个：winget install --id GitHub.cli" -ForegroundColor Yellow
         Write-Host "然后 gh auth login，再重跑本脚本。" -ForegroundColor Yellow
         Write-Host ""
