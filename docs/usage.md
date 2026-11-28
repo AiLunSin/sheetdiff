@@ -87,11 +87,12 @@ sheetdiff --each v1/ v2/           # 目录批量（见 2.6）
 | `--html PATH` | 不输出 | HTML 报告，自包含（内联 CSS/JS），可直接当构建产物归档 |
 | `--json PATH` | 不输出 | 机器可读结果，带 `schema_version` |
 | `--xlsx PATH` | 不输出 | 差异工作簿，给业务方复核 |
+| `--md PATH` | 不输出 | Markdown 报告，贴进 PR 评论 / issue 正文 |
 | `--fail-on any\|structural\|none` | `any` | 决定退出码 |
 | `--quiet`, `-q` | 关 | 不打印终端摘要（报告文件照常写） |
 | `--version` | — | 打印版本 |
 
-三个输出可以同时给，写文件失败（目录不可写、磁盘满）按错误处理，退出码 `2`。
+四个输出可以同时给，写文件失败（目录不可写、磁盘满）按错误处理，退出码 `2`。批量模式下它们都按**目录**解释（见 2.6）。
 
 ### 2.5 配置文件 `--config PATH`
 
@@ -208,12 +209,12 @@ sheetdiff --each  v1 → v2
 
 ---
 
-## 5. 四种输出怎么选
+## 5. 五种输出怎么选
 
 ```bash
 python -m sheetdiff examples/items_v1.xlsx examples/items_v2.xlsx \
   --key "道具配置:ID" --key "关卡配置:ID" \
-  --html out/doc-demo.html --json out/doc-demo.json --xlsx out/doc-demo.xlsx \
+  --html out/doc-demo.html --json out/doc-demo.json --xlsx out/doc-demo.xlsx --md out/doc-demo.md \
   --fail-on structural
 ```
 
@@ -223,10 +224,11 @@ python -m sheetdiff examples/items_v1.xlsx examples/items_v2.xlsx \
 | HTML | 评审、构建产物归档 | **截断**：单表 3000 条单元格 / 300 行，整份报告 9000 条 / 1500 行；整页超过 2 MB 会等比缩减预算重渲染 | 自包含单文件、支持按表搜索过滤、跟随系统深浅色、可打印；超限的部分折叠进 `<details>` 并标注总数 |
 | JSON | 脚本、落库、二次加工 | 完整 | 字段稳定，带 `schema_version` |
 | XLSX | 业务方复核、贴到群里 | 完整 | 5 个工作表：`概览` / `单元格变更` / `新增行` / `删除行` / `结构变更` |
+| Markdown | PR 评论、issue、聊天工具 | 截断：每表前 50 条单元格变更，结构变更每表前 20 条 | 纯文本、无外部依赖；值里的 `\|` 与换行会转义，表格不会塌；无差异时只输出一行「无差异」 |
 
 选型建议：
 
-- **CI 门禁**：`--json`（断言用）+ `--html`（人看）。
+- **CI 门禁**：`--json`（断言用）+ `--html`（人看）+ `--md`（自动贴到 PR 评论）。
 - **给策划/运营复核**：`--xlsx`，他们能在 Excel 里自己筛。
 - **只要一个「有没有变」**：`--quiet` + 退出码，别生成文件。
 
@@ -503,7 +505,14 @@ HTML 是审阅视图，有三级体积上限：单表 3000 条单元格 / 300 �
 
 **Q：能把结论贴到 PR 评论里吗？**
 
-可以，但目前没有内置 Markdown 输出（`--md` 尚未接线，见第 11 节）。临时办法：读 `--json`，用 `summary` 自己拼几行表。
+可以，用 `--md` 生成一份面向评论区的 Markdown：总览表 + 结构变更清单 + 每表前 50 条单元格变更。
+
+```bash
+sheetdiff base.xlsx pr.xlsx --key "道具配置:ID" --md diff.md --fail-on structural || true
+gh pr comment "$PR" --body-file diff.md
+```
+
+内容会截断（每表 50 条单元格、结构变更每表 20 条），完整清单仍以 `--json` / `--xlsx` 为准；截断处会写明「仅显示前 N 条」。想让 PR 评论带全量，请让脚本读 JSON 自行渲染。
 
 ---
 
@@ -531,7 +540,7 @@ HTML 是审阅视图，有三级体积上限：单表 3000 条单元格 / 300 �
 | `基准目录不存在 / 不是一个目录` | 2 | `--each` 的两个参数必须是目录 |
 | `没有同名的可比较文件（.xlsx / .xlsm / .csv）` | 2 | 两边没有交集，检查是不是传错目录 |
 | `N 个文件找不到同名配对，未参与比较` | 2 | 按提示补文件或改名；这是刻意的硬失败 |
-| `批量模式下 --html 需要输出目录（例如 --html out）而不是文件` | 2 | 批量模式的三个输出参数都是目录 |
+| `批量模式下 --html 需要输出目录（例如 --html out）而不是文件` | 2 | 批量模式的四个输出参数（`--html` / `--json` / `--xlsx` / `--md`）都是目录；报错里会带上你敲的那个参数名 |
 
 所有错误与告警都走 stderr，`stdout` 只有摘要和报告路径 —— 重定向 `stdout` 不会污染错误信息。
 
@@ -545,6 +554,4 @@ HTML 是审阅视图，有三级体积上限：单表 3000 条单元格 / 300 �
 - **库 API 已冻结**：新增参数只能加在末尾且必须有默认值（见 [api-contract.md](api-contract.md) §1）。
 - **退出码语义不变**：`0/1/2` 是契约，不随版本变化。
 
-0.3.0 相对 0.2.0 的新增（均在本文覆盖）：`--config`（`.sheetdiff.toml`）、`--each`（目录批量）、`--md`（Markdown 报告）尚未接线，接线后本文会补一节。已有参数语义未变。
-
-升级到 0.3.0 时会新增 `--config`（`.sheetdiff.toml`）、`--each`（目录批量）与 `--md`（Markdown 报告），已有参数语义不变；本文档会同步更新。
+0.3.0 相对 0.2.0 的新增（均在本文覆盖）：`--config`（`.sheetdiff.toml`，见 2.5）、`--each`（目录批量，见 2.6）、`--md`（Markdown 报告，见 2.4 与 5）。已有参数的语义与退出码未变。

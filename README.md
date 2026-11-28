@@ -47,7 +47,7 @@ sheetdiff base.xlsx target.xlsx \
   --key "道具表:ID" \
   --key "关卡表:ID" \
   --ignore-column 更新时间 \
-  --html diff.html --json diff.json --xlsx diff.xlsx \
+  --html diff.html --json diff.json --xlsx diff.xlsx --md diff.md \
   --fail-on structural
 ```
 
@@ -61,10 +61,42 @@ sheetdiff base.xlsx target.xlsx \
 | `--strict-types` | 文本 `"1"` 与数字 `1` 视为不同 |
 | `--min-similarity 0.6` | 无主键时的行配对阈值 |
 | `--header-row N` | 表头在第几行（1 基），默认第一个非空行 |
-| `--html/--json/--xlsx PATH` | 输出报告 |
+| `--max-rows N` | 每个工作表最多读 N 行，0 为不限 |
+| `--no-formulas` | 不比较公式文本 |
+| `--html/--json/--xlsx/--md PATH` | 输出报告（Markdown 适合贴进 PR 评论） |
 | `--fail-on any\|structural\|none` | 差异时的退出码策略 |
+| `--config PATH` | 读 `.sheetdiff.toml`，见下节 |
+| `--each BASE_DIR TARGET_DIR` | 目录批量：两侧同名文件逐个比对 |
+| `--quiet` | 不打印终端摘要 |
 
 退出码：`0` 无差异 · `1` 有差异 · `2` 用法或读取错误。
+
+## 批量与配置
+
+一次比一整个目录，并把规则写进配置文件：
+
+```bash
+sheetdiff --each config/v1 config/v2 --config .sheetdiff.toml \
+  --html out/html --md out/md --fail-on structural
+```
+
+`--each` 按文件名配对，报告自动编号（`01-items.html`）避免互相覆盖；只出现在一侧的文件会被列出来并且退出码为 `2`——不会静默跳过。
+
+```toml
+# .sheetdiff.toml —— 顶层是所有工作表的默认值
+fail_on = "structural"
+ignore_columns = ["更新时间", "导出人"]
+
+[[sheet]]
+name = "道具表"
+key = ["ID"]
+
+[[sheet]]
+name = "关卡表"
+key = ["关卡ID"]
+```
+
+优先级：CLI 显式参数 > 命中的 `[[sheet]]` > 顶层默认值 > 内置默认。配置里写错键名会直接报错，不会静默忽略。
 
 ## 作为库使用
 
@@ -155,7 +187,9 @@ sheetdiff/
   loader.py     .xlsx / .csv -> Book/Sheet
   align.py      列匹配 + 行对齐
   diff.py       编排、结果模型、JSON 序列化
-  report.py     HTML / JSON / XLSX 渲染
+  report.py     HTML / JSON / XLSX / Markdown 渲染
+  config.py     .sheetdiff.toml 解析与优先级合并
+  batch.py      目录配对
   api.py        diff_files() 便捷入口
   cli.py        命令行与退出码
 action.yml      GitHub Action 封装
@@ -164,7 +198,7 @@ action.yml      GitHub Action 封装
 ## 已知边界
 
 - 只按「首行表头 + 矩形数据区」理解工作表；合并单元格按左上角取值。
-- 无主键且行数 >10 万时，模糊配对会退化为「增/删」。建议显式给 `--key`。
+- 无主键时靠内容分桶配对：列值几乎全不重复时效果接近主键，整表大改或分布极端时会退化为「增/删」而不是报成「全表修改」。建议显式给 `--key`。
 - 不支持旧版 `.xls`，先另存为 `.xlsx`。
 - 不做三方合并（three-way merge）。
 
