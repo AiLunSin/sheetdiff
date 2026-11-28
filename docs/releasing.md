@@ -30,6 +30,10 @@ github-release ── 建 Release，附上 sdist + wheel，生成发布说明
 
 ## 1. 一次性配置
 
+> 下面 §1.3（建 Environment、配审批）和「建仓库 + 推 main」可以用
+> `powershell -ExecutionPolicy Bypass -File scripts\bootstrap-github.ps1` 代劳（需要 `gh` 且已登录）。
+> §1.1、§1.2 的 pending publisher 只有网页界面，脚本跑完会打印字段清单。
+
 ### 1.1 PyPI 信任发布（Trusted Publishing）
 
 不需要 API token。在 <https://pypi.org/manage/account/publishing/> 添加一个 **pending publisher**：
@@ -80,6 +84,18 @@ grep -rn "AiLunSin" --include="*.toml" --include="*.md" .
 不会出现「pyproject 写 0.3.0、`sheetdiff --version` 还是 0.2.0」的漂移。
 
 ### 2.2 步骤
+
+Windows 上可以用脚本一次做完「改版本 → 校验 → 提交 → 打 tag → 推送」：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.3.0 -DryRun   # 先演练
+powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.3.0
+```
+
+`-DryRun` 跑完全套校验后会把版本号还原，不提交不打 tag。脚本要求 `CHANGELOG.md`
+已写好 `## 0.3.0` 小节，否则直接中止——它不替你编发布说明。
+
+手工等价步骤：
 
 ```bash
 # 1. 改版本（两处：代码 + 变更日志）
@@ -216,6 +232,15 @@ git tag -f v1 v0.3.0 && git push origin -f v1
 
 ## 5. 本地复现 CI
 
+`scripts\preflight.ps1` 把下面这些命令串成一条，产物写在 `.tmp\` 下，不碰 `dist\`：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1          # 只校验
+powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -Tag v0.3.0   # 连 tag 一起比对
+```
+
+手工步骤如下。
+
 没有 PyPI 权限也能把 verify 做的事全跑一遍：
 
 ```bash
@@ -256,7 +281,7 @@ python -m venv .tmp/rel/smoke
 
 - [x] 替换 `OWNER` 占位（见 §1.4）——已统一为 `AiLunSin`。
 - [ ] PyPI / TestPyPI 各加一条 pending publisher（§1.1、§1.2）——**这一步只能在网页上做**。
-- [ ] 建 `pypi`、`testpypi` 两个 Environment，并给 `pypi` 加审批（§1.3）。
+- [ ] 建 `pypi`、`testpypi` 两个 Environment，并给 `pypi` 加审批（§1.3）——可用 `scripts/bootstrap-github.ps1`。
 - [ ] 用 TestPyPI 演练一次（§2.4）。
 - [ ] 首次正式发布后，把 tag `v1` 指过去（§4.3）。
 - [ ] 决定要不要上架 Marketplace（§4.2），上架需要 2FA 和手动勾选。
