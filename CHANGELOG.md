@@ -22,6 +22,11 @@
 
 ### Changed
 
+- 对外的两句文案改成动词开头的陈述句：仓库描述改为 `Diff Excel and CSV files by primary key.
+  Row order and column renames are ignored.`，`action.yml` 的描述改为 `Diff Excel and CSV files
+  by primary key, with exit codes for CI`。原文案是「Key-aligned ... are not changes」这种自造词
+  加否定式口号，README 里已经讲清楚的事不必在标题栏再喊一遍。顺带给仓库补了 6 个 topics。
+  Action 的新描述要等下一次 Release 才会出现在 Marketplace（它读的是 tag 上的 `action.yml`）。
 - 清掉 0.4.0 之前遗留的 `pypi` / `testpypi` environment（含 `pypi` 的 required reviewers 规则）
   和 0.3.0 那次失败的 pypi 部署记录。发布链路早就不走 PyPI（见 [docs/releasing.md](docs/releasing.md) §6），
   留着只会让人以为还有一段 OIDC 发布配置。

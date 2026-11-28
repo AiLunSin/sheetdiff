@@ -203,7 +203,7 @@ action 内部是 `pip install "$GITHUB_ACTION_PATH"`，装的就是这个 tag �
 | --- | --- |
 | public 仓库、根目录单一 `action.yml` | ✓ |
 | `name: sheetdiff` 在 Marketplace 搜索 0 结果（不与已有 action、用户、分类重名） | ✓ |
-| `description` 59 字符（上限 125），`branding` 是 Feather 的 `grid` / `blue` | ✓ |
+| `description` 63 字符（上限 125），`branding` 是 Feather 的 `grid` / `blue` | ✓ |
 | 有 tag 与 Release（`v0.4.0`，附 sdist 与 wheel） | ✓ |
 | 账号 2FA、首次发布接受 Marketplace Developer Agreement | 已满足，否则复选框是灰的 |
 

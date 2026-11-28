@@ -1,5 +1,5 @@
 name: sheetdiff
-description: Key-aligned spreadsheet diff with structural gating, for CI
+description: Diff Excel and CSV files by primary key, with exit codes for CI
 author: sheetdiff contributors
 
 branding:
