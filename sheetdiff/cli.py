@@ -13,6 +13,10 @@ Two ways to aim it at files:
     every same-named file in the two directories, reports go into directories
     as ``01-items.html`` so a batch cannot overwrite itself.
 
+``--html`` / ``--json`` / ``--xlsx`` / ``--md`` behave identically: a file path
+for one pair, a directory for a batch. Markdown is the shape a pull-request
+comment wants, so it is the one report most likely to be piped elsewhere.
+
 Configuration priority, highest first: explicit flags > ``[[sheet]]`` > top
 level scalars (``--config``) > built-in defaults.
 """
@@ -37,7 +41,7 @@ from .config import (
 from .diff import DiffError, DiffOptions, DiffResult, diff_books
 from .loader import LoadError, load_book
 from .normalize import CellOpts, normalize_name
-from .report import render_console, write_html, write_json, write_xlsx
+from .report import render_console, write_html, write_json, write_markdown, write_xlsx
 
 #: Batch looks at everything the loader can read, and reports the rest.
 _BATCH_PATTERN = "*"
@@ -139,11 +143,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--each",
         nargs=2,
         metavar=("BASE_DIR", "TARGET_DIR"),
-        help="目录批量：两侧同名文件逐个比对；此时 --html/--json/--xlsx 视为输出目录",
+        help="目录批量：两侧同名文件逐个比对；此时 --html/--json/--xlsx/--md 视为输出目录",
     )
     parser.add_argument("--html", metavar="PATH", help="输出 HTML 报告")
     parser.add_argument("--json", metavar="PATH", help="输出机器可读 JSON")
     parser.add_argument("--xlsx", metavar="PATH", help="输出 Excel 差异工作簿")
+    parser.add_argument(
+        "--md",
+        metavar="PATH",
+        help="输出 Markdown 报告（适合贴进 PR 评论 / issue）",
+    )
     parser.add_argument(
         "--fail-on",
         choices=["any", "structural", "none"],
@@ -380,6 +389,7 @@ def _write_reports(
     html: Optional[str],
     json_path: Optional[str],
     xlsx: Optional[str],
+    md: Optional[str] = None,
 ) -> List[str]:
     written: List[str] = []
     if html:
@@ -388,6 +398,8 @@ def _write_reports(
         written.append(write_json(result, json_path))
     if xlsx:
         written.append(write_xlsx(result, xlsx))
+    if md:
+        written.append(write_markdown(result, md))
     return written
 
 
@@ -406,7 +418,7 @@ def _run_single(
         print(render_console(result, color=color))
 
     try:
-        written = _write_reports(result, args.html, args.json, args.xlsx)
+        written = _write_reports(result, args.html, args.json, args.xlsx, args.md)
     except OSError as exc:
         print(f"sheetdiff: 写报告失败: {exc}", file=sys.stderr)
         return 2
@@ -428,6 +440,7 @@ def _run_batch(
     html_dir = _batch_output_dir(args.html, "--html")
     json_dir = _batch_output_dir(args.json, "--json")
     xlsx_dir = _batch_output_dir(args.xlsx, "--xlsx")
+    md_dir = _batch_output_dir(args.md, "--md")
 
     plan = plan_batch(src_dir, target_dir, pattern=_BATCH_PATTERN)
     if not plan.pairs:
@@ -456,6 +469,7 @@ def _run_batch(
                 _batch_report(html_dir, index, base_path, ".html"),
                 _batch_report(json_dir, index, base_path, ".json"),
                 _batch_report(xlsx_dir, index, base_path, ".xlsx"),
+                _batch_report(md_dir, index, base_path, ".md"),
             )
         except OSError as exc:
             failures += 1

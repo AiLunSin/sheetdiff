@@ -216,12 +216,90 @@ class ConfigCliTests(CliTestCase):
 
 
 class HelpTests(CliTestCase):
-    def test_help_mentions_config_and_each(self):
+    def test_help_mentions_every_report_flag(self):
         text = build_parser().format_help()
         self.assertIn("--config PATH", text)
         self.assertIn("--each BASE_DIR TARGET_DIR", text)
-        # 预留但未实现的参数不能出现在 --help 里（契约 §3.2）。
-        self.assertNotIn("--md", text)
+        # W2 已把契约 §3.2 预留的 --md 接线，所以它必须出现在 --help 里。
+        self.assertIn("--md PATH", text)
+        for flag in ("--html", "--json", "--xlsx", "--md"):
+            self.assertIn(flag, text)
+
+
+class MarkdownCliTests(CliTestCase):
+    """``--md`` is wired in W2; S3 only shipped ``write_markdown``."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.base = self.book("a.xlsx", [("道具表", [["ID", "价格"], [1, 10], [2, 30]])])
+        self.target = self.book("b.xlsx", [("道具表", [["ID", "价格"], [1, 20], [2, 30]])])
+
+    def read(self, path: str) -> str:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+
+    def test_md_writes_a_report_and_keeps_the_exit_code(self):
+        report_md = self.path("out", "diff.md")
+        code, out, _ = self.run_cli(
+            [self.base, self.target, "--key", "道具表:ID", "--md", report_md]
+        )
+        self.assertEqual(code, 1)
+        self.assertTrue(os.path.exists(report_md))
+        text = self.read(report_md)
+        self.assertTrue(text.startswith("## sheetdiff"))
+        self.assertIn("道具表", text)
+        self.assertIn("检测到差异", text)
+        self.assertIn(report_md, out)  # 「报告:」一行要带上它
+
+    def test_md_is_written_when_quiet(self):
+        report_md = self.path("quiet.md")
+        code, out, _ = self.run_cli(
+            [self.base, self.target, "--key", "道具表:ID", "--md", report_md, "--quiet"]
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("检测到差异", self.read(report_md))
+
+    def test_md_on_an_unchanged_pair_says_no_difference(self):
+        same = self.book("same.xlsx", [("道具表", [["ID", "价格"], [1, 10], [2, 30]])])
+        report_md = self.path("same.md")
+        code, _, _ = self.run_cli([self.base, same, "--key", "道具表:ID", "--md", report_md])
+        self.assertEqual(code, 0)
+        text = self.read(report_md)
+        self.assertIn("无差异", text)
+        self.assertNotIn("| 工作表 |", text)  # 空差异不输出空表头
+
+    def test_md_in_a_batch_numbers_the_files(self):
+        base_dir = self.path("v1")
+        target_dir = self.path("v2")
+        os.makedirs(base_dir)
+        os.makedirs(target_dir)
+        make_book(os.path.join(base_dir, "items.xlsx"), [("道具表", [["ID"], [1]])])
+        make_book(os.path.join(target_dir, "items.xlsx"), [("道具表", [["ID"], [2]])])
+        make_book(os.path.join(base_dir, "levels.xlsx"), [("关卡表", [["ID"], [1]])])
+        make_book(os.path.join(target_dir, "levels.xlsx"), [("关卡表", [["ID"], [1]])])
+        md_dir = self.path("out", "md")
+
+        code, _, _ = self.run_cli(
+            ["--each", base_dir, target_dir, "--md", md_dir, "--quiet"]
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(sorted(os.listdir(md_dir)), ["01-items.md", "02-levels.md"])
+        self.assertIn("检测到差异", self.read(os.path.join(md_dir, "01-items.md")))
+        self.assertIn("无差异", self.read(os.path.join(md_dir, "02-levels.md")))
+
+    def test_md_in_a_batch_needs_a_directory(self):
+        base_dir = self.path("v1")
+        target_dir = self.path("v2")
+        os.makedirs(base_dir)
+        os.makedirs(target_dir)
+        make_book(os.path.join(base_dir, "items.xlsx"), [("道具表", [["ID"], [1]])])
+        make_book(os.path.join(target_dir, "items.xlsx"), [("道具表", [["ID"], [2]])])
+        code, _, err = self.run_cli(
+            ["--each", base_dir, target_dir, "--md", self.path("diff.md"), "--quiet"]
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("需要输出目录", err)
 
 
 class BatchUnitTests(CliTestCase):
