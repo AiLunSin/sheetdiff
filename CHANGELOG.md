@@ -4,6 +4,9 @@
 
 ### Docs
 
+- **Marketplace 上架**：<https://github.com/marketplace/actions/sheetdiff>。上架过程的核对表、
+  操作步骤，以及「每个要出现在 Marketplace 的版本都得在 Release 上重新勾选」这条易忘规则，
+  记在 [docs/releasing.md](docs/releasing.md) §4.2。
 - **README 中英双版按同一骨架重排**：徽章行（CI / Release / Python / License）→ 一句话定位 →
   终端实拍 → 目录 → 为什么需要它 → 安装 → 快速开始 → 判定规则 → 参数 → 输出 → 批量与配置 →
   作为库 → CI 门禁 → 性能 → 同类项目 → 项目结构 → 已知边界 → 文档导航 → 开发 → 许可证。

@@ -6,6 +6,7 @@
 [![Release](https://img.shields.io/github/v/release/AiLunSin/sheetdiff?display_name=tag&sort=semver)](https://github.com/AiLunSin/sheetdiff/releases)
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://github.com/AiLunSin/sheetdiff/blob/main/pyproject.toml)
 [![License](https://img.shields.io/github/license/AiLunSin/sheetdiff)](LICENSE)
+[![Marketplace](https://img.shields.io/badge/Marketplace-sheetdiff-0366d6?logo=github&logoColor=white)](https://github.com/marketplace/actions/sheetdiff)
 
 ```console
 $ sheetdiff v1.xlsx v2.xlsx --key "道具表:ID" --html diff.html --fail-on structural

@@ -2,8 +2,8 @@
 
 [← 返回 README](../README.md) · 相关：[usage.md](usage.md) · [strategy.md](strategy.md)
 
-> 这份文档写给**维护者**：怎么发一个版本、发出去的东西从哪拿、以及 Action 上架
-> GitHub Marketplace 之前必须满足什么。
+> 这份文档写给**维护者**：怎么发一个版本、发出去的东西从哪拿、以及 Action 怎么上架
+> GitHub Marketplace（已上架，见 §4.2）。
 >
 > **本项目不分发到 PyPI。** 发布链路只有 [`release.yml`](../.github/workflows/release.yml)：
 > tag 推送 → 校验与构建 → GitHub Release（附 sdist + wheel）。没有 token、没有 OIDC、
@@ -152,7 +152,7 @@ GitHub 上的 Release 页和 tag，都可以改。
 
 ## 4. Action 与 Marketplace
 
-### 4.1 现在就能用（不用上架）
+### 4.1 用法
 
 仓库是 public 的前提下，直接引用即可：
 
@@ -195,17 +195,37 @@ action 内部是 `pip install "$GITHUB_ACTION_PATH"`，装的就是**这个 tag 
 
 `json` 留空时，内部仍会写一份 JSON 到 `$RUNNER_TEMP`，仅用于判定 `structural`，不会当成产物输出。
 
-### 4.2 上架 Marketplace 的前置条件
+### 4.2 Marketplace 上架
 
-1. 仓库 **public**，根目录有 `action.yml`（已经满足）。
-2. `name`、`description`、`branding`（`icon: grid`、`color: blue`）合法——Marketplace 只接受
-   Feather 图标名。
-3. 仓库有 `README.md`（已有），Marketplace 页面直接渲染它。
-4. 账号开启 **2FA**（GitHub 强制要求，否则发布按钮不可用）。
-5. 有 tag 与 Release。**在 Release 页面勾选 “Publish this Action to the GitHub Marketplace”**，
-   选一个主分类（建议 *Utilities* 或 *Continuous integration*）。
+**已上架 2026-11-28：<https://github.com/marketplace/actions/sheetdiff>。** 这一步只能人工点 ——
+勾选框在 Release 的网页表单里，REST API 和 `gh` 都没有对应字段，没有脚本可以代劳。
 
-> 上架 Marketplace 看的是 Release，不是 PyPI 包，所以放弃 PyPI 不影响上架。
+当时核过的前置条件（以后复查照这张表走）：
+
+| 条件 | 结果 |
+| --- | --- |
+| public 仓库、根目录单一 `action.yml` | ✓ |
+| `name: sheetdiff` 在 Marketplace 搜索 0 结果（不与已有 action / 用户 / 分类重名） | ✓ |
+| `description` 59 字符（上限 125）、`branding` 是 Feather 的 `grid` / `blue` | ✓ |
+| 有 tag 与 Release（`v0.4.0`，附 sdist + wheel） | ✓ |
+| 账号 2FA、首次发布接受 Marketplace Developer Agreement | 已满足，否则复选框是灰的 |
+
+实际操作：
+
+1. 打开 <https://github.com/AiLunSin/sheetdiff/releases> → 编辑 `v0.4.0`。这个 Release 是
+   `release.yml` 用 `gh release create` 建出来的，**编辑页里同样有 “Release Action” 区块**，
+   不需要删掉重建。
+2. 勾 “Publish this Action to the GitHub Marketplace” → 选 Primary / Another category →
+   **Update release**。tag 和已上传的产物都不动，`published_at` 也不会变。
+3. 验收：<https://github.com/marketplace/actions/sheetdiff> 能打开，Release 页出现 Marketplace 标识。
+
+两个容易忘的点：
+
+- **每个要出现在 Marketplace 的版本，都得在这个 Release 上再勾一次。** 不勾的新 Release 只是
+  普通 Release，Marketplace 页面继续停在旧版本。
+- 想摘下来：同一个编辑页取消复选框 → **Update release**，不需要删仓库或删 tag。
+
+> 上架看的是 Release，不是 PyPI 包，所以放弃 PyPI 不影响上架。
 
 ### 4.3 tag 策略
 
@@ -305,6 +325,6 @@ python -m venv .tmp/rel/smoke
 
 - [x] 替换 `OWNER` 占位（见 §1.1）——已统一为 `AiLunSin`。
 - [x] 决定分发方式——2026-11-28 定：**不走 PyPI**，见 §6。
-- [ ] 首次正式发布后，把 tag `v1` 指过去（§4.3）。
-- [ ] 决定要不要上架 Marketplace（§4.2），上架需要 2FA 和手动勾选。
+- [x] 首次正式发布后，把 tag `v1` 指过去（§4.3）——已指向 `v0.4.0`。
+- [x] 上架 Marketplace——2026-11-28 完成，见 §4.2。
 - [ ] 如果哪天出现「必须走包索引」的需求，按 §1.2 补 PyPI 配置并恢复 `release.yml` 的 publish 作业。
