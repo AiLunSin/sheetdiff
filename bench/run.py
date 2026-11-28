@@ -28,8 +28,9 @@ import os
 import sys
 import time
 import tracemalloc
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -48,7 +49,7 @@ def _options(case: str) -> DiffOptions:
     return DiffOptions()
 
 
-def _run_once(base: str, target: str, case: str) -> Tuple[float, float, Dict[str, int]]:
+def _run_once(base: str, target: str, case: str) -> tuple[float, float, dict[str, int]]:
     """Timed pass without tracemalloc."""
     options = _options(case)
     start = time.perf_counter()
@@ -74,13 +75,13 @@ def _peak_mb(base: str, target: str, case: str) -> float:
 
 
 def _fmt(value: float, digits: int = 2) -> str:
-    return ("%%.%df" % digits) % value
+    return format(value, f".{digits}f")
 
 
-def _print_table(rows: Sequence[Dict[str, Any]]) -> None:
+def _print_table(rows: Sequence[dict[str, Any]]) -> None:
     header = ("行数", "列数", "格式", "路径", "加载s", "比对s", "峰值MB", "单元格", "增行", "删行", "改行")
     widths = (8, 4, 5, 6, 8, 8, 9, 8, 6, 6, 6)
-    line = "  ".join(_pad(text, width) for text, width in zip(header, widths))
+    line = "  ".join(_pad(text, width) for text, width in zip(header, widths, strict=True))
     print(line)
     print("-" * len(line))
     for row in rows:
@@ -97,7 +98,7 @@ def _print_table(rows: Sequence[Dict[str, Any]]) -> None:
             str(row["rows_removed"]),
             str(row["rows_modified"]),
         ]
-        print("  ".join(_pad(text, width) for text, width in zip(cells, widths)))
+        print("  ".join(_pad(text, width) for text, width in zip(cells, widths, strict=True)))
 
 
 def _pad(text: str, width: int) -> str:
@@ -106,7 +107,7 @@ def _pad(text: str, width: int) -> str:
     return text + " " * max(0, width - display)
 
 
-def _write_csv(path: str, rows: Sequence[Dict[str, Any]]) -> str:
+def _write_csv(path: str, rows: Sequence[dict[str, Any]]) -> str:
     import csv
 
     target = Path(path)
@@ -140,7 +141,7 @@ def run(args: argparse.Namespace) -> int:
     workdir = Path(args.workdir)
     workdir.mkdir(parents=True, exist_ok=True)
 
-    collected: List[Dict[str, Any]] = []
+    collected: list[dict[str, Any]] = []
     for size in sizes:
         for fmt in formats:
             base, target = gen.generate_pair(
@@ -171,17 +172,10 @@ def run(args: argparse.Namespace) -> int:
                     "rows_modified": counts["rows_modified"],
                 }
                 collected.append(row)
+                peak_text = "-" if args.no_mem else _fmt(peak, 1)
                 print(
-                    "%-6s %6d 行 %s: 加载 %.2fs / 比对 %.2fs / 峰值 %sMB / 改动单元格 %d"
-                    % (
-                        case,
-                        size,
-                        fmt,
-                        load_s,
-                        diff_s,
-                        "-" if args.no_mem else _fmt(peak, 1),
-                        counts["cells_changed"],
-                    )
+                    f"{case:<6} {size:6d} 行 {fmt}: 加载 {load_s:.2f}s / 比对 {diff_s:.2f}s"
+                    f" / 峰值 {peak_text}MB / 改动单元格 {counts['cells_changed']}"
                 )
             if not args.keep:
                 for path in (base, target):
@@ -193,20 +187,20 @@ def run(args: argparse.Namespace) -> int:
     print()
     _print_table(collected)
     csv_path = _write_csv(args.csv, collected)
-    print("\nCSV: %s" % csv_path)
+    print(f"\nCSV: {csv_path}")
 
     if args.budget > 0:
         worst = max(collected, key=lambda item: item["total_s"])
         if worst["total_s"] > args.budget:
             print(
-                "\n超出预算: %s %d 行耗时 %.2fs > %.2fs"
-                % (worst["case"], worst["rows"], worst["total_s"], args.budget)
+                f"\n超出预算: {worst['case']} {worst['rows']} 行耗时 "
+                f"{worst['total_s']:.2f}s > {args.budget:.2f}s"
             )
             return 1
     return 0
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="sheetdiff 引擎基准")
     parser.add_argument(
         "--rows",

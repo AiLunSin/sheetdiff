@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import random
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from openpyxl import Workbook
 
@@ -23,9 +23,30 @@ HEADERS_V1 = ["ID", "名称", "类型", "品质", "攻击力", "售价", "描述
 HEADERS_V2 = ["ID", "名称", "类型", "品质", "稀有度", "攻击力", "价格", "描述", "上架状态", "更新时间"]
 
 NAMES = [
-    "生命药水", "魔法药水", "铁剑", "钢剑", "皮甲", "锁子甲", "火球术卷轴", "回城卷轴",
-    "木盾", "铁盾", "短弓", "长弓", "魔法书", "护身符", "力量药剂", "敏捷药剂",
-    "治疗药膏", "解毒剂", "炸弹", "烟雾弹", "狂暴之刃", "冰霜法杖", "龙鳞护腕", "幽魂斗篷",
+    "生命药水",
+    "魔法药水",
+    "铁剑",
+    "钢剑",
+    "皮甲",
+    "锁子甲",
+    "火球术卷轴",
+    "回城卷轴",
+    "木盾",
+    "铁盾",
+    "短弓",
+    "长弓",
+    "魔法书",
+    "护身符",
+    "力量药剂",
+    "敏捷药剂",
+    "治疗药膏",
+    "解毒剂",
+    "炸弹",
+    "烟雾弹",
+    "狂暴之刃",
+    "冰霜法杖",
+    "龙鳞护腕",
+    "幽魂斗篷",
 ]
 TYPES = ["消耗品", "武器", "防具", "卷轴", "材料"]
 QUALITY = ["普通", "精良", "稀有", "史诗"]
@@ -47,9 +68,9 @@ def _fullwidth(text: str) -> str:
     return "".join(chr(ord(char) + 0xFEE0) if "0" <= char <= "9" else char for char in text)
 
 
-def build_items(count: int = 300) -> List[List[Any]]:
+def build_items(count: int = 300) -> list[list[Any]]:
     rng = random.Random(42)
-    rows: List[List[Any]] = []
+    rows: list[list[Any]] = []
     for index in range(1, count + 1):
         base = NAMES[(index - 1) % len(NAMES)]
         name = base if index <= len(NAMES) else f"{base}·{index}"
@@ -70,16 +91,16 @@ def build_items(count: int = 300) -> List[List[Any]]:
     return rows
 
 
-def build_v2(items_v1: List[List[Any]], levels_v1: List[List[Any]]):
+def build_v2(items_v1: list[list[Any]], levels_v1: list[list[Any]]):
     # --- column-level changes ------------------------------------------------
-    records: List[Dict[str, Any]] = [
+    records: list[dict[str, Any]] = [
         {
             "ID": row[0],
             "名称": row[1],
             "类型": row[2],
             "品质": row[3],
             "攻击力": row[4],
-            "价格": row[5],       # renamed from 售价
+            "价格": row[5],  # renamed from 售价
             "描述": row[6],
             "上架状态": row[7],
             # 排序 dropped on purpose
@@ -96,7 +117,7 @@ def build_v2(items_v1: List[List[Any]], levels_v1: List[List[Any]]):
     by_id[60]["名称"] = "圣光·" + str(by_id[60]["名称"])
 
     # --- noise that must NOT be reported ------------------------------------
-    by_id[15]["攻击力"] = "202"                      # pure type drift: 202 -> "202"
+    by_id[15]["攻击力"] = "202"  # pure type drift: 202 -> "202"
     by_id[16]["攻击力"] = str(int(by_id[16]["攻击力"]) + 1)  # value + type change
     by_id[20]["名称"] = str(by_id[20]["名称"]) + " "  # trailing space
     by_id[25]["描述"] = _fullwidth(str(by_id[25]["描述"]))  # full-width digits
@@ -124,13 +145,13 @@ def build_v2(items_v1: List[List[Any]], levels_v1: List[List[Any]]):
         )
 
     levels_v2 = [list(row) for row in levels_v1]
-    levels_v2[2][3] = 520          # 废弃矿洞 reward changed
-    levels_v2[6][2] = 30           # 熔岩深渊 recommended level changed
+    levels_v2[2][3] = 520  # 废弃矿洞 reward changed
+    levels_v2[6][2] = 30  # 熔岩深渊 recommended level changed
     levels_v2.append(["L09", "虚空回廊", 42, 5600, "虚空结晶"])
     return rows, levels_v2
 
 
-def _write(path: Path, items: List[Dict[str, Any]], levels: List[List[Any]], headers: List[str]) -> None:
+def _write(path: Path, items: list[dict[str, Any]], levels: list[list[Any]], headers: list[str]) -> None:
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "道具配置"
@@ -154,7 +175,7 @@ def main() -> None:
     items_v1 = build_items()
     levels_v1 = [list(row) for row in LEVELS]
 
-    records_v1 = [dict(zip(HEADERS_V1, row)) for row in items_v1]
+    records_v1 = [dict(zip(HEADERS_V1, row, strict=True)) for row in items_v1]
     v2_rows, levels_v2 = build_v2(items_v1, levels_v1)
 
     _write(out / "items_v1.xlsx", records_v1, levels_v1, HEADERS_V1)

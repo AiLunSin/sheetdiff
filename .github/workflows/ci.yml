@@ -38,9 +38,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
       - name: ruff check
-        run: ruff check sheetdiff tests
+        run: ruff check .
       - name: ruff format
-        run: ruff format --check sheetdiff tests
+        run: ruff format --check .
       - name: mypy
         run: mypy sheetdiff
       - name: Coverage

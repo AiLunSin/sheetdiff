@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import csv
 import random
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, List, Optional, Sequence, Tuple
+from typing import Any
 
-COLUMNS: List[str] = [
+COLUMNS: list[str] = [
     "ID",
     "名称",
     "类型",
@@ -55,16 +56,16 @@ _SOURCES = ["商城", "副本", "活动", "任务", "合成"]
 _TAGS = ["热销", "限时", "新手", "回归", "礼包"]
 
 
-def build_rows(rows: int, cols: int = 30, seed: int = 7) -> List[List[Any]]:
+def build_rows(rows: int, cols: int = 30, seed: int = 7) -> list[list[Any]]:
     """Build ``rows`` data rows (header not included) with ``cols`` columns."""
     rng = random.Random(seed)
     width = max(1, min(cols, len(COLUMNS)))
-    out: List[List[Any]] = []
+    out: list[list[Any]] = []
     for index in range(rows):
-        name = "道具%06d" % (index + 1)
+        name = f"道具{index + 1:06d}"
         kind = rng.choice(_KINDS)
         quality = rng.choice(_QUALITY)
-        values: List[Any] = [
+        values: list[Any] = [
             index + 1,
             name,
             kind,
@@ -74,11 +75,11 @@ def build_rows(rows: int, cols: int = 30, seed: int = 7) -> List[List[Any]]:
             rng.randint(0, 999),
             rng.randint(0, 99999),
             rng.randint(1, 9999),
-            "%s：%s品质的%s，用于测试与合成。" % (name, quality, kind),
+            f"{name}：{quality}品质的{kind}，用于测试与合成。",
             rng.choice(_SOURCES),
-            "icon_%04d" % rng.randint(0, 999),
-            "se_%03d" % rng.randint(0, 199),
-            "fx_%03d" % rng.randint(0, 149),
+            f"icon_{rng.randint(0, 999):04d}",
+            f"se_{rng.randint(0, 199):03d}",
+            f"fx_{rng.randint(0, 149):03d}",
             rng.choice(_SOURCES),
             rng.randint(1, 100),
             rng.randint(1, 999),
@@ -92,7 +93,7 @@ def build_rows(rows: int, cols: int = 30, seed: int = 7) -> List[List[Any]]:
             rng.choice(["是", "否"]),
             rng.randint(1, 9999),
             "2027-12-31",
-            "1.%d.%d" % (rng.randint(0, 9), rng.randint(0, 20)),
+            f"1.{rng.randint(0, 9)}.{rng.randint(0, 20)}",
             "",
             rng.choice(_TAGS),
         ]
@@ -107,11 +108,11 @@ def mutate(
     remove: float = 0.01,
     shuffle: bool = False,
     seed: int = 11,
-) -> List[List[Any]]:
+) -> list[list[Any]]:
     """Return a new table: some cells edited, some rows added / removed / moved."""
     rng = random.Random(seed)
     width = len(rows[0]) if rows else 0
-    out: List[List[Any]] = [list(row) for row in rows]
+    out: list[list[Any]] = [list(row) for row in rows]
 
     if remove > 0 and out:
         drop = int(len(out) * remove)
@@ -128,13 +129,13 @@ def mutate(
             if isinstance(row[column], int):
                 row[column] = row[column] + rng.randint(1, 9)
             else:
-                row[column] = "%s改" % row[column]
+                row[column] = f"{row[column]}改"
 
     extra = int(len(rows) * add)
     for offset in range(extra):
         row = list(build_rows(1, cols=width, seed=seed + 1000 + offset)[0])
         row[0] = len(rows) + offset + 1
-        row[1] = "新增道具%06d" % (offset + 1)
+        row[1] = f"新增道具{offset + 1:06d}"
         out.append(row)
 
     if shuffle:
@@ -176,21 +177,19 @@ def generate_pair(
     shuffle: bool = False,
     seed: int = 7,
     name: str = "道具表",
-) -> Tuple[str, str]:
+) -> tuple[str, str]:
     """Generate a base/target pair and return their paths."""
     base_rows = build_rows(rows, cols=cols, seed=seed)
     target_rows = mutate(base_rows, edit=edit, add=add, remove=remove, shuffle=shuffle, seed=seed + 1)
     width = len(base_rows[0])
     suffix = ".csv" if fmt == "csv" else ".xlsx"
-    tag = "%d-%s" % (rows, fmt)
-    base = write_table(str(Path(workdir) / ("base-%s%s" % (tag, suffix))), name, COLUMNS[:width], base_rows)
-    target = write_table(
-        str(Path(workdir) / ("target-%s%s" % (tag, suffix))), name, COLUMNS[:width], target_rows
-    )
+    tag = f"{rows}-{fmt}"
+    base = write_table(str(Path(workdir) / (f"base-{tag}{suffix}")), name, COLUMNS[:width], base_rows)
+    target = write_table(str(Path(workdir) / (f"target-{tag}{suffix}")), name, COLUMNS[:width], target_rows)
     return base, target
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description="生成基准用的道具配置表")
@@ -214,8 +213,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         remove=args.remove,
         shuffle=args.shuffle,
     )
-    print("base  : %s" % base)
-    print("target: %s" % target)
+    print(f"base  : {base}")
+    print(f"target: {target}")
     return 0
 
 

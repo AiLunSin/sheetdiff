@@ -65,10 +65,17 @@ Changelog = "https://github.com/AiLunSin/sheetdiff/blob/main/CHANGELOG.md"
 [tool.ruff]
 line-length = 110
 target-version = "py311"
+# pre-commit 会把文件路径逐个传进来，不设这个的话 exclude 对显式路径不生效。
+force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E501"]
+
+[tool.ruff.format]
+# 文档里的 Python 片段是手写对齐的契约示例（比如 dataclass 字段后面对齐的注释），
+# 交给 formatter 会重排成不可读的一行，所以只格式化真正的源码。
+exclude = ["docs/*.md"]
 
 [tool.mypy]
 python_version = "3.11"
