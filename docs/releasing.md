@@ -12,7 +12,7 @@
 ## 0. 发布链路长什么样
 
 ```
-git tag -a v0.3.0 -m "v0.3.0"  &&  git push origin v0.3.0
+git tag -a v0.4.0 -m "v0.4.0"  &&  git push origin v0.4.0
         │
         ▼
 verify ── 版本号 == tag？→ 单测 → 构建 sdist+wheel → twine check → 装 wheel 冒烟
@@ -27,11 +27,11 @@ github-release ── 建 Release，附上 sdist + wheel，生成发布说明
 发出去之后，别人有两条路拿到它，都不经过包索引：
 
 ```yaml
-- uses: AiLunSin/sheetdiff@v0.3.0        # GitHub Action
+- uses: AiLunSin/sheetdiff@v0.4.0        # GitHub Action
 ```
 
 ```bash
-pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"
+pip install "git+https://github.com/AiLunSin/sheetdiff@v0.4.0"
 ```
 
 ---
@@ -70,7 +70,7 @@ grep -rn "AiLunSin" --include="*.toml" --include="*.md" .
 **唯一来源是 `sheetdiff/_version.py`。** `pyproject.toml` 用 `dynamic = ["version"]` 从这里读，
 不会出现「pyproject 写 0.3.0、`sheetdiff --version` 还是 0.2.0」的漂移。
 
-版本号仍然重要：`@v0.3.0` 这种引用方式靠 tag 定位，而 `verify` 会强制 tag 与 `_version.py`
+版本号仍然重要：`@v0.4.0` 这种引用方式靠 tag 定位，而 `verify` 会强制 tag 与 `_version.py`
 严格一致。
 
 ### 2.2 步骤
@@ -94,18 +94,18 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.3.0
 
 # 2. 本地先跑一遍，别把红的东西推上去
 python -m unittest discover -s tests -v
-powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -Tag v0.3.0
+powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -Tag v0.4.0
 
 # 3. 提交并打 tag（annotated tag，release notes 会用到它的注释）
 git add -A
-git commit -m "chore: release v0.3.0"
-git tag -a v0.3.0 -m "v0.3.0"
+git commit -m "chore: release v0.4.0"
+git tag -a v0.4.0 -m "v0.4.0"
 git push origin main --follow-tags
 
 # 4. 去 Actions 看 release 工作流：verify 通过后，Release 页会自动建好
 
 # 5. 验收（不用等索引同步，装完就能跑）
-pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"
+pip install "git+https://github.com/AiLunSin/sheetdiff@v0.4.0"
 sheetdiff --version                      # sheetdiff 0.3.0
 ```
 
@@ -114,15 +114,15 @@ sheetdiff --version                      # sheetdiff 0.3.0
 `verify` 的第一步就把 `_version.py` 的版本号和 tag 比对，不一致立刻退出：
 
 ```
-::error::tag 'v0.3.0' says '0.3.0' but sheetdiff/_version.py says '0.2.0'.
+::error::tag 'v0.4.0' says '0.4.0' but sheetdiff/_version.py says '0.3.0'.
 ```
 
-tag 允许带 `v` 前缀，也允许不带（`v0.3.0` 与 `0.3.0` 都会比对 `0.3.0`）。
+tag 允许带 `v` 前缀，也允许不带（`v0.4.0` 与 `0.4.0` 都比对成 `0.4.0`）。
 
 ### 2.4 版本号什么时候必须往上走
 
 没有 PyPI 之后，同一个版本号「重发」在技术上是允许的（删 tag 重打即可），但**不要这么做**：
-已经有人写过 `uses: AiLunSin/sheetdiff@v0.3.0` 的话，tag 一旦移动，他们下次跑 CI 就会
+已经有人写过 `uses: AiLunSin/sheetdiff@v0.4.0` 的话，tag 一旦移动，他们下次跑 CI 就会
 静默换掉行为。规则是简单的：
 
 | 情况 | 处理 |
@@ -137,9 +137,9 @@ tag 允许带 `v` 前缀，也允许不带（`v0.3.0` 与 `0.3.0` 都会比对 `
 
 | 情况 | 处理 |
 | --- | --- |
-| verify 失败（版本/tag/测试/构建） | 什么都没发出去。删 tag 重打：`git tag -d v0.3.0 && git push origin :refs/tags/v0.3.0`，修好后重打 |
-| Release 作业失败（权限/API 报错） | 产物已经在 verify 的 artifact 里；手动补：`gh release create v0.3.0 dist/* --generate-notes` |
-| Release 页建出来了，但内容不对 | `gh release edit v0.3.0` 改说明，或删了重建。tag 本身不受影响 |
+| verify 失败（版本/tag/测试/构建） | 什么都没发出去。删 tag 重打：`git tag -d v0.4.0 && git push origin :refs/tags/v0.4.0`，修好后重打 |
+| Release 作业失败（权限/API 报错） | 产物已经在 verify 的 artifact 里；手动补：`gh release create v0.4.0 dist/* --generate-notes` |
+| Release 页建出来了，但内容不对 | `gh release edit v0.4.0` 改说明，或删了重建。tag 本身不受影响 |
 | 包本身有 bug | 发新补丁版本。**不要重打已发布的 tag**（见 §2.4） |
 | 引用方装了坏版本 | 让他们改 `@v0.3.1`；这与 PyPI 的 `yank` 不同，旧 tag 不会自动失效，所以补丁版本要尽快发 |
 
@@ -155,7 +155,7 @@ GitHub 上的 Release 页和 tag，都可以改。
 仓库是 public 的前提下，直接引用即可：
 
 ```yaml
-- uses: AiLunSin/sheetdiff@v0.3.0   # 建议锁版本
+- uses: AiLunSin/sheetdiff@v0.4.0   # 建议锁版本
   with:
     base: config/base.xlsx
     target: config/pr.xlsx
@@ -207,14 +207,14 @@ action 内部是 `pip install "$GITHUB_ACTION_PATH"`，装的就是**这个 tag 
 
 ### 4.3 tag 策略
 
-- `v0.3.0`：不可变，正是这里被 marketplace 引用的版本。
+- `v0.4.0`：不可变，正是这里被 marketplace 引用的版本。
 - `v1`：**浮动大版本 tag**，每次 1.x 发布后移动过去，给不想跟小版本的人用：
 
 ```bash
-git tag -f v1 v0.3.0 && git push origin -f v1
+git tag -f v1 v0.4.0 && git push origin -f v1
 ```
 
-移动浮动 tag 只影响 `@v1` 的使用者，不影响已锁 `@v0.3.0` 的人。
+移动浮动 tag 只影响 `@v1` 的使用者，不影响已锁 `@v0.4.0` 的人。
 
 > 破坏性改动（比如 CLI 参数改名、`--fail-on` 语义变化）必须换大版本 tag，不能让 `@v1` 悄悄变行为。
 
@@ -226,7 +226,7 @@ git tag -f v1 v0.3.0 && git push origin -f v1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1          # 只校验
-powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -Tag v0.3.0   # 连 tag 一起比对
+powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -Tag v0.4.0   # 连 tag 一起比对
 ```
 
 手工步骤如下：
@@ -266,7 +266,7 @@ python -m venv .tmp/rel/smoke
 **代价（要承认的）：**
 
 - 不能 `pip install sheetdiff`，得写完整 URL：
-  `pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"`。
+  `pip install "git+https://github.com/AiLunSin/sheetdiff@v0.4.0"`。
 - 没有 PyPI 的「周下载量 / 首页搜索」这类曝光，发现路径只剩 GitHub。
 - 装包要能访问 GitHub（内网 CI 里可能受限，那就得 vendor 或镜像 `dist/*.whl`）。
 - `sheetdiff` 这个名字在 PyPI 上仍然是空的，将来可能是别人的。
@@ -276,7 +276,7 @@ python -m venv .tmp/rel/smoke
 - 没有 token、没有 OIDC、没有 pending publisher、没有 environment 审批——发布链路少了一整段
   只在「第一次发布」时才暴露问题的配置。
 - 发错了可以改：tag 和 Release 都能删、能重建；PyPI 上同名版本号永久占用，只能靠新版本绕。
-- 依赖方少一层间接：`uses: ...@v0.3.0` 与 `git+...@v0.3.0` 指向同一份代码。
+- 依赖方少一层间接：`uses: ...@v0.4.0` 与 `git+...@v0.4.0` 指向同一份代码。
 
 **恢复条件：** 如果出现了「必须 `pip install sheetdiff` 才能被使用」的真实需求（比如下游
 工具链只接受包名），再按 §1.2 列的三件事补回来即可，代码侧唯一要改的是 `release.yml`。

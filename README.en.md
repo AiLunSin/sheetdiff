@@ -36,7 +36,7 @@ sheetdiff  items_v1.xlsx → items_v2.xlsx
 
 ```bash
 # as a library, or for the CLI
-pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"
+pip install "git+https://github.com/AiLunSin/sheetdiff@v0.4.0"
 
 # when you want to change the code
 git clone https://github.com/AiLunSin/sheetdiff && cd sheetdiff && pip install -e .

@@ -13,7 +13,7 @@
 
 ```bash
 # 用已发布的版本（锁 tag）
-python -m pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"
+python -m pip install "git+https://github.com/AiLunSin/sheetdiff@v0.4.0"
 
 # 或者在仓库里开发
 python -m pip install -e .
@@ -423,7 +423,7 @@ jobs:
 config-diff:
   image: python:3.12-slim
   script:
-    - python -m pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"
+    - python -m pip install "git+https://github.com/AiLunSin/sheetdiff@v0.4.0"
     - python -m sheetdiff config/base.xlsx config/pr.xlsx
         --key "道具表:ID" --fail-on structural
         --html artifacts/config-diff.html --json artifacts/config-diff.json

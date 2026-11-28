@@ -4,4 +4,4 @@ Kept in its own module so `report.py` can stamp the HTML footer without
 importing the package root (which would be a circular import).
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

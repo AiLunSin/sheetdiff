@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-11-28
 
 ### Breaking
 
 - **`requires-python` 从 `>=3.9` 抬到 `>=3.11`。** 3.9 已于 2025-10 结束支持、3.10 在 2026-10 结束，
-  继续为它们付兼容成本不再划算（下次发版建议 `0.4.0`）。连带影响：
+  继续为它们付兼容成本不再划算。连带影响：
   - 类型注解全面改用 PEP 585/604（`list[str]`、`dict[str, int]`、`X | None`），不再使用
     `typing.List` / `Optional`；`from __future__ import annotations` 仍保留，但不再承担兼容职责。
   - 配置文件解析直接用标准库 `tomllib`，删掉 `tomli` 兜底与 180 行手写 TOML 子集解析器
@@ -25,7 +25,7 @@
   从 `$GITHUB_ACTION_PATH` 装自己检出的源码，包索引在链路上是多余的。
   - `release.yml` 删掉 `publish-pypi` / `publish-testpypi`，只保留 `verify`（版本/tag/测试/构建/冒烟）
     与 `github-release`（附 sdist + wheel）；没有 token、OIDC、environment 审批。
-  - 安装方式统一为 `pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"`，
+  - 安装方式统一为 `pip install "git+https://github.com/AiLunSin/sheetdiff@v0.4.0"`，
     README / README.en / docs/usage.md（含 GitLab CI 示例）同步。
   - `scripts/bootstrap-github.ps1` 不再建 `pypi` / `testpypi` environment、不再设审批人。
   - 取舍与恢复条件记在 [docs/releasing.md](docs/releasing.md) §6。

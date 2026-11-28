@@ -3,8 +3,8 @@ name: release
 # 发布流程：打 tag -> 校验（版本/tag/测试/构建/冒烟）-> GitHub Release（附 sdist + wheel）
 #
 # 这个项目不分发到 PyPI。安装途径只有两条，都不经过包索引：
-#   1. GitHub Action：`uses: AiLunSin/sheetdiff@v0.3.0`，action 内部装的是该 tag 的源码
-#   2. 库/CLI：`pip install git+https://github.com/AiLunSin/sheetdiff@v0.3.0`
+#   1. GitHub Action：`uses: AiLunSin/sheetdiff@v0.4.0`，action 内部装的是该 tag 的源码
+#   2. 库/CLI：`pip install git+https://github.com/AiLunSin/sheetdiff@v0.4.0`
 # 因此发布流水线里没有 token、没有 environment 审批、没有 OIDC 换 token 的环节。
 # 取舍理由见 docs/releasing.md §6。
 #
@@ -37,7 +37,7 @@ jobs:
           python-version: "3.12"
 
       # 版本号唯一来源是 sheetdiff/_version.py；tag 必须与之严格一致，
-      # 否则会出现「tag 是 v0.3.0、产物元数据却是 0.2.0」这种装上了才发现的事故。
+      # 否则会出现「tag 是 v0.4.0、产物元数据却是 0.2.0」这种装上了才发现的事故。
       - name: Check tag matches package version
         id: version
         env:
