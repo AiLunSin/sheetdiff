@@ -12,10 +12,18 @@
 ## 1. 安装与第一条命令
 
 ```bash
+# 用已发布的版本（锁 tag）
+python -m pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"
+
+# 或者在仓库里开发
 python -m pip install -e .
+
 python -m sheetdiff examples/items_v1.xlsx examples/items_v2.xlsx \
   --key "道具配置:ID" --key "关卡配置:ID"
 ```
+
+本项目**不分发到 PyPI**，`pip install sheetdiff` 会找不到包，装的时候要带上完整 URL 与 tag。
+取舍理由见 [releasing.md](releasing.md) §6。
 
 预期输出（就是 README 里那段，退出码 `1`）：
 
@@ -415,7 +423,7 @@ jobs:
 config-diff:
   image: python:3.12-slim
   script:
-    - python -m pip install sheetdiff
+    - python -m pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"
     - python -m sheetdiff config/base.xlsx config/pr.xlsx
         --key "道具表:ID" --fail-on structural
         --html artifacts/config-diff.html --json artifacts/config-diff.json

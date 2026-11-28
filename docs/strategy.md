@@ -95,11 +95,15 @@ star 只是分发副产品。
 
 ## 9. 分发约束（已核实）
 
-- `xdiff` 这个名字在 PyPI 上被 2017 年的一个 CLI 工具占用（`debugtalk/xdiff`），`pip install xdiff` 会装到别人家。因此项目改名为 **`sheetdiff`**（PyPI 上目前为空）。
+- `xdiff` 这个名字在 PyPI 上被 2017 年的一个 CLI 工具占用（`debugtalk/xdiff`），`pip install xdiff` 会装到别人家。因此项目改名为 **`sheetdiff`**。
 - 命令名同步为 `sheetdiff`，避免与已存在的 `xdiff` 命令冲突。
+- **2026-11-28 起不再走 PyPI**，所以包名冲突这件事已经不影响分发：安装与 Action 都按 tag
+  从仓库取源码（`pip install "git+...@v0.3.0"`、`uses: ...@v0.3.0`）。`sheetdiff` 这个名字
+  在 PyPI 上仍然空着，但不打算占用。理由见 [releasing.md](releasing.md) §6。
 
 ## 修订记录
 
 | 日期 | 变更 |
 | --- | --- |
 | 2026-11-28 | 删除「开源空隙 4/5」（已被 diffxl / rowcompare 在同年填上）；删除「桌面工具按行列位置比」（对 xlCompare 已过时，它支持复合键）；删除「私有部署 ¥3–10 万/年」（无证据，且价格锚点低一个数量级）；定位从「产品」改为「开源组件」；包名 `xdiff` → `sheetdiff`（PyPI 冲突） |
+| 2026-11-28 | 放弃 PyPI 分发（pyproject/action/release 链路保留，publish 作业删除）：分发单元是 Action + git 安装，包索引是多余环节，且拿掉了「版本号永久占用、发错不可撤」这个不可逆风险 |

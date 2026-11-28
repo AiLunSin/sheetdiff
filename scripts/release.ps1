@@ -147,13 +147,13 @@ try {
         $slug = $Matches[1] + "/" + $Matches[2]
         Write-Host ""
         Write-Host "已推送。接下来的自动流程：" -ForegroundColor Green
-        Write-Host "  1. Actions -> release：verify 通过后停在 pypi 环境等你审批"
+        Write-Host "  1. Actions -> release：verify（版本/tag/测试/构建/冒烟）"
         Write-Host "     https://github.com/$slug/actions/workflows/release.yml"
-        Write-Host "  2. Approve 后发 PyPI，再自动建 GitHub Release"
-        Write-Host "  3. 验收：pip index versions sheetdiff"
+        Write-Host "  2. 通过后自动建 GitHub Release，附 sdist + wheel（不发 PyPI）"
+        Write-Host "  3. 验收：pip install `"git+https://github.com/$slug@$tag`" 然后 sheetdiff --version"
     }
     else {
-        Write-Host "已推送，去 Actions 看 release 工作流并审批 pypi。" -ForegroundColor Green
+        Write-Host "已推送，去 Actions 看 release 工作流。" -ForegroundColor Green
     }
 
     Pop-Location

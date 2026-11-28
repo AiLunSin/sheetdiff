@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **不再分发到 PyPI。** 项目的分发单元是 GitHub Action 与可 git 安装的库，`action.yml` 本来就是
+  从 `$GITHUB_ACTION_PATH` 装自己检出的源码，包索引在链路上是多余的。
+  - `release.yml` 删掉 `publish-pypi` / `publish-testpypi`，只保留 `verify`（版本/tag/测试/构建/冒烟）
+    与 `github-release`（附 sdist + wheel）；没有 token、OIDC、environment 审批。
+  - 安装方式统一为 `pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"`，
+    README / README.en / docs/usage.md（含 GitLab CI 示例）同步。
+  - `scripts/bootstrap-github.ps1` 不再建 `pypi` / `testpypi` environment、不再设审批人。
+  - 取舍与恢复条件记在 [docs/releasing.md](docs/releasing.md) §6。
+
 ## 0.3.0 — 2026-11-28
 
 引擎、命令行、报告、分发、文档五条线的收口版本。三项契约预留参数全部落地，

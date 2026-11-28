@@ -1,10 +1,11 @@
 # 发布与分发
 
-> 这份文档写给**维护者**。它覆盖三件事：怎么发一个 PyPI 版本、怎么配一次性的信任发布、
-> 以及 Action 上架 GitHub Marketplace 之前必须满足什么。
+> 这份文档写给**维护者**：怎么发一个版本、发出去的东西从哪拿、以及 Action 上架
+> GitHub Marketplace 之前必须满足什么。
 >
-> 发布链路在 [`.github/workflows/release.yml`](../.github/workflows/release.yml) 里，全程 OIDC，
-> 仓库里**不需要也不应该**存 PyPI token。
+> **本项目不分发到 PyPI。** 发布链路只有 [`release.yml`](../.github/workflows/release.yml)：
+> tag 推送 → 校验与构建 → GitHub Release（附 sdist + wheel）。没有 token、没有 OIDC、
+> 没有需要人工审批的 environment。理由见 §6。
 
 ---
 
@@ -17,51 +18,27 @@ git tag -a v0.3.0 -m "v0.3.0"  &&  git push origin v0.3.0
 verify ── 版本号 == tag？→ 单测 → 构建 sdist+wheel → twine check → 装 wheel 冒烟
         │
         ▼
-publish-pypi（environment: pypi，OIDC）── 发布到 pypi.org/project/sheetdiff
-        │
-        ▼
 github-release ── 建 Release，附上 sdist + wheel，生成发布说明
 ```
 
-手动跑（`workflow_dispatch`）**不会**发正式 PyPI，只能选发 TestPyPI 或什么都不发——
-用于首次验证信任发布配置。
+`workflow_dispatch` 手动跑只执行 `verify`（校验 + 构建），**不建 Release**：发布必须由 tag 触发，
+免得有人手点一下就凭空多出一个版本页。
+
+发出去之后，别人有两条路拿到它，都不经过包索引：
+
+```yaml
+- uses: AiLunSin/sheetdiff@v0.3.0        # GitHub Action
+```
+
+```bash
+pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"
+```
 
 ---
 
 ## 1. 一次性配置
 
-> 下面 §1.3（建 Environment、配审批）和「建仓库 + 推 main」可以用
-> `powershell -ExecutionPolicy Bypass -File scripts\bootstrap-github.ps1` 代劳（需要 `gh` 且已登录）。
-> §1.1、§1.2 的 pending publisher 只有网页界面，脚本跑完会打印字段清单。
-
-### 1.1 PyPI 信任发布（Trusted Publishing）
-
-不需要 API token。在 <https://pypi.org/manage/account/publishing/> 添加一个 **pending publisher**：
-
-| 字段 | 值 |
-| --- | --- |
-| PyPI Project Name | `sheetdiff` |
-| Owner | `AiLunSin` |
-| Repository name | `sheetdiff` |
-| Workflow name | `release.yml` |
-| Environment name | `pypi` |
-
-> `Workflow name` 只写文件名，不写 `.github/workflows/` 前缀——写错是最常见的失败原因。
-> 项目还没在 PyPI 上存在时用 pending publisher；已经存在则到项目页 *Publishing* 里添加同样的条目。
-
-### 1.2 TestPyPI
-
-同理，在 <https://test.pypi.org/manage/account/publishing/> 加一条，`Environment name` 填 `testpypi`。
-TestPyPI 是独立账号库，需要单独登录/注册。
-
-### 1.3 GitHub Environments
-
-仓库 *Settings → Environments* 建两个环境：`pypi`、`testpypi`。
-
-建议给 `pypi` 加 **Required reviewers**（自己即可）。这样 tag 推上去后，发布会停在审批那一步，
-留出「tag 打错了」的后悔时间。
-
-### 1.4 GitHub 链接里的 owner
+### 1.1 GitHub 链接里的 owner
 
 仓库链接已统一为 `AiLunSin`：`pyproject.toml` 里 5 条 URL，加上 `README.md`、
 `README.en.md`、`docs/usage.md` 和本文件 §4.1 的 `uses:` 示例。
@@ -74,6 +51,16 @@ grep -rn "AiLunSin" --include="*.toml" --include="*.md" .
 
 `action.yml` 里没有硬编码 owner，`uses:` 由使用者自己写。
 
+### 1.2 不需要配的东西
+
+为了让接手的人不用去翻历史，这里明确列出**不用做**的事：
+
+- 不用注册 PyPI / TestPyPI 账号，不用配 pending publisher。
+- 不用在 Settings → Environments 里建 `pypi` / `testpypi`，也不用配审批人。
+- 仓库里不放任何 PyPI API token（以前也不需要，现在更不需要）。
+
+如果哪天要恢复 PyPI 分发，需要补的就是这三样，外加把 `release.yml` 里的 `publish` 作业加回来。
+
 ---
 
 ## 2. 发一个版本
@@ -82,6 +69,9 @@ grep -rn "AiLunSin" --include="*.toml" --include="*.md" .
 
 **唯一来源是 `sheetdiff/_version.py`。** `pyproject.toml` 用 `dynamic = ["version"]` 从这里读，
 不会出现「pyproject 写 0.3.0、`sheetdiff --version` 还是 0.2.0」的漂移。
+
+版本号仍然重要：`@v0.3.0` 这种引用方式靠 tag 定位，而 `verify` 会强制 tag 与 `_version.py`
+严格一致。
 
 ### 2.2 步骤
 
@@ -103,21 +93,20 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.3.0
 #    CHANGELOG.md:           加一节 0.3.0
 
 # 2. 本地先跑一遍，别把红的东西推上去
-python -m pip install -e ".[dev]"
 python -m unittest discover -s tests -v
-python -m build && python -m twine check --strict dist/*
+powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -Tag v0.3.0
 
-# 3. 提交并打 tag（annotated tag，方便 release notes 用）
+# 3. 提交并打 tag（annotated tag，release notes 会用到它的注释）
 git add -A
 git commit -m "chore: release v0.3.0"
 git tag -a v0.3.0 -m "v0.3.0"
 git push origin main --follow-tags
 
-# 4. 去 Actions 看 release 工作流；pypi 环境若配了审批，点 Approve
+# 4. 去 Actions 看 release 工作流：verify 通过后，Release 页会自动建好
 
-# 5. 验收
-pip index versions sheetdiff       # 或浏览器打开 pypi.org/project/sheetdiff
-pip install --no-cache-dir sheetdiff==0.3.0 && sheetdiff --version
+# 5. 验收（不用等索引同步，装完就能跑）
+pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"
+sheetdiff --version                      # sheetdiff 0.3.0
 ```
 
 ### 2.3 tag 与版本不一致会直接失败
@@ -128,20 +117,19 @@ pip install --no-cache-dir sheetdiff==0.3.0 && sheetdiff --version
 ::error::tag 'v0.3.0' says '0.3.0' but sheetdiff/_version.py says '0.2.0'.
 ```
 
-因为 PyPI **同一个版本号不能重发**，这一步是最后的安全阀。tag 允许带 `v` 前缀，也允许不带
-（`v0.3.0` 与 `0.3.0` 都会比对 `0.3.0`）。
+tag 允许带 `v` 前缀，也允许不带（`v0.3.0` 与 `0.3.0` 都会比对 `0.3.0`）。
 
-### 2.4 TestPyPI 演练
+### 2.4 版本号什么时候必须往上走
 
-Actions → *release* → *Run workflow* → target 选 `testpypi`。
+没有 PyPI 之后，同一个版本号「重发」在技术上是允许的（删 tag 重打即可），但**不要这么做**：
+已经有人写过 `uses: AiLunSin/sheetdiff@v0.3.0` 的话，tag 一旦移动，他们下次跑 CI 就会
+静默换掉行为。规则是简单的：
 
-```bash
-pip install --index-url https://test.pypi.org/simple/ \
-            --extra-index-url https://pypi.org/simple/ sheetdiff
-```
-
-注意：**TestPyPI 同样不允许重发同一个版本号**。已经演练过一次 `0.3.0`，第二次请改用
-`0.3.0rc1` 这类预发布号（发版时再改回正式号，或者直接用 rc 号发）。
+| 情况 | 处理 |
+| --- | --- |
+| tag 打错了，还没人用（发布不到几分钟，Release 页可以删） | 删 tag 重打，同一个版本号 |
+| 已经有人引用，或已经出现在别人的 PR 里 | **发新补丁版本**，不动老 tag |
+| 只是文档/CI 改动，不影响行为 | 不用发版，推 main 即可 |
 
 ---
 
@@ -150,14 +138,13 @@ pip install --index-url https://test.pypi.org/simple/ \
 | 情况 | 处理 |
 | --- | --- |
 | verify 失败（版本/tag/测试/构建） | 什么都没发出去。删 tag 重打：`git tag -d v0.3.0 && git push origin :refs/tags/v0.3.0`，修好后重打 |
-| 发布到 PyPI 失败（权限/环境名错） | 修 PyPI 上的 pending publisher，然后 *Re-run failed jobs*。同一版本没成功上传就可以重试 |
-| 已经发上去了，但发现是坏版本 | **不能覆盖、不能改文件**。① 发一个新补丁版本；② 万不得已用 `yank` 让新解析避开它 |
-| 发布说明生成失败 | 不影响包本身，手动 `gh release create` 补即可 |
+| Release 作业失败（权限/API 报错） | 产物已经在 verify 的 artifact 里；手动补：`gh release create v0.3.0 dist/* --generate-notes` |
+| Release 页建出来了，但内容不对 | `gh release edit v0.3.0` 改说明，或删了重建。tag 本身不受影响 |
+| 包本身有 bug | 发新补丁版本。**不要重打已发布的 tag**（见 §2.4） |
+| 引用方装了坏版本 | 让他们改 `@v0.3.1`；这与 PyPI 的 `yank` 不同，旧 tag 不会自动失效，所以补丁版本要尽快发 |
 
-`yank` 不是删除：已 pin 到该版本的 `requirements.txt` 仍然能装到，只是新解析不会选中它。
-PyPI 只允许在**刚发布且无其他项目依赖**的情况下申请删除文件，实际很少成功，别指望。
-
-**项目名 `sheetdiff` 一旦首次发布就不能改。** 想换名只能发一个新项目并从旧项目首页引导过去。
+**没有「已发布包撤不回来」这一类事故了** —— 这正是放弃 PyPI 换来的最大好处：出错只影响
+GitHub 上的 Release 页和 tag，都可以改。
 
 ---
 
@@ -181,8 +168,9 @@ PyPI 只允许在**刚发布且无其他项目依赖**的情况下申请删除�
     json: out/diff.json
 ```
 
-action 内部是 `pip install "$GITHUB_ACTION_PATH"`，装的就是**这个 tag 上的源码**，不存在
-「action 与 PyPI 版本不一致」的问题。
+action 内部是 `pip install "$GITHUB_ACTION_PATH"`，装的就是**这个 tag 上的源码**。
+所以 Action 与 sdist/wheel 永远是同一份代码，不存在「action 版本和发行包版本不一致」的问题。
+这也是不需要 PyPI 的技术前提。
 
 输入输出速查：
 
@@ -212,8 +200,10 @@ action 内部是 `pip install "$GITHUB_ACTION_PATH"`，装的就是**这个 tag 
    Feather 图标名。
 3. 仓库有 `README.md`（已有），Marketplace 页面直接渲染它。
 4. 账号开启 **2FA**（GitHub 强制要求，否则发布按钮不可用）。
-5. 有 tag。**在已存在的 tag 上创建 Release，勾选 “Publish this Action to the GitHub Marketplace”**，
+5. 有 tag 与 Release。**在 Release 页面勾选 “Publish this Action to the GitHub Marketplace”**，
    选一个主分类（建议 *Utilities* 或 *Continuous integration*）。
+
+> 上架 Marketplace 看的是 Release，不是 PyPI 包，所以放弃 PyPI 不影响上架。
 
 ### 4.3 tag 策略
 
@@ -239,14 +229,12 @@ powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1          # 只校
 powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -Tag v0.3.0   # 连 tag 一起比对
 ```
 
-手工步骤如下。
-
-没有 PyPI 权限也能把 verify 做的事全跑一遍：
+手工步骤如下：
 
 ```bash
 python -m venv .tmp/rel && .tmp/rel/Scripts/activate    # Windows；Linux/macOS 用 bin/activate
 python -m pip install --upgrade build twine
-python -m pip install -e ".[dev]"
+python -m pip install -e .
 
 python -m unittest discover -s tests -v
 python -m build
@@ -259,13 +247,41 @@ python -m venv .tmp/rel/smoke
 .tmp/rel/smoke/Scripts/sheetdiff examples/items_v1.xlsx examples/items_v2.xlsx --key "道具配置:ID"; echo "exit=$?"   # 期望 1
 ```
 
-已实测（2026-11-28）：`python -m build` 产出 `sheetdiff-0.2.0.tar.gz` 与
-`sheetdiff-0.2.0-py3-none-any.whl`，`twine check --strict` 两个包都 PASSED，
-干净环境安装后 `sheetdiff --version` 输出 `sheetdiff 0.2.0`，差异场景退出码 1。
+已实测（2026-11-28，0.3.0）：`python -m build` 产出 `sheetdiff-0.3.0.tar.gz` 与
+`sheetdiff-0.3.0-py3-none-any.whl`，`twine check --strict` 两个包都 PASSED，
+干净环境安装后 `sheetdiff --version` 输出 `sheetdiff 0.3.0`，差异场景退出码 1、相同文件 0。
+
+`twine check` 保留在这里的意义变了：它不再是为上传 PyPI 做准备，而是校验
+**METADATA 本身是否合法**（README 渲染、license 字段、`requires-python` 拼写错误都靠它抓）。
 
 ---
 
-## 6. 打包相关的取舍
+## 6. 为什么不分发到 PyPI
+
+这是一个明确的取舍，不是没来得及做。
+
+**根据：** 这个项目的分发单元是「GitHub Action」和「可 git 安装的库」，不是「一个要 `pip install`
+的包」。`action.yml` 本来就从 `$GITHUB_ACTION_PATH` 装自己检出的源码，PyPI 在链路上是多余的。
+
+**代价（要承认的）：**
+
+- 不能 `pip install sheetdiff`，得写完整 URL：
+  `pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"`。
+- 没有 PyPI 的「周下载量 / 首页搜索」这类曝光，发现路径只剩 GitHub。
+- 装包要能访问 GitHub（内网 CI 里可能受限，那就得 vendor 或镜像 `dist/*.whl`）。
+- `sheetdiff` 这个名字在 PyPI 上仍然是空的，将来可能是别人的。
+
+**换来的：**
+
+- 没有 token、没有 OIDC、没有 pending publisher、没有 environment 审批——发布链路少了一整段
+  只在「第一次发布」时才暴露问题的配置。
+- 发错了可以改：tag 和 Release 都能删、能重建；PyPI 上同名版本号永久占用，只能靠新版本绕。
+- 依赖方少一层间接：`uses: ...@v0.3.0` 与 `git+...@v0.3.0` 指向同一份代码。
+
+**恢复条件：** 如果出现了「必须 `pip install sheetdiff` 才能被使用」的真实需求（比如下游
+工具链只接受包名），再按 §1.2 列的三件事补回来即可，代码侧唯一要改的是 `release.yml`。
+
+### 6.1 打包相关的取舍（仍然适用）
 
 - **`license` 用 SPDX 表达式**（`license = "Apache-2.0"` + `license-files = ["LICENSE"]`）。
   PEP 639 下不能同时保留 `License :: OSI Approved :: ...` classifier，setuptools 会直接报错，
@@ -279,9 +295,8 @@ python -m venv .tmp/rel/smoke
 
 ## 7. 还需要人工做的事
 
-- [x] 替换 `OWNER` 占位（见 §1.4）——已统一为 `AiLunSin`。
-- [ ] PyPI / TestPyPI 各加一条 pending publisher（§1.1、§1.2）——**这一步只能在网页上做**。
-- [ ] 建 `pypi`、`testpypi` 两个 Environment，并给 `pypi` 加审批（§1.3）——可用 `scripts/bootstrap-github.ps1`。
-- [ ] 用 TestPyPI 演练一次（§2.4）。
+- [x] 替换 `OWNER` 占位（见 §1.1）——已统一为 `AiLunSin`。
+- [x] 决定分发方式——2026-11-28 定：**不走 PyPI**，见 §6。
 - [ ] 首次正式发布后，把 tag `v1` 指过去（§4.3）。
 - [ ] 决定要不要上架 Marketplace（§4.2），上架需要 2FA 和手动勾选。
+- [ ] 如果哪天出现「必须走包索引」的需求，按 §1.2 补 PyPI 配置并恢复 `release.yml` 的 publish 作业。

@@ -35,12 +35,19 @@ sheetdiff  items_v1.xlsx → items_v2.xlsx
 ## Install
 
 ```bash
-pip install sheetdiff        # once published
-pip install -e .             # from a checkout
+# as a library, or for the CLI
+pip install "git+https://github.com/AiLunSin/sheetdiff@v0.3.0"
+
+# when you want to change the code
+git clone https://github.com/AiLunSin/sheetdiff && cd sheetdiff && pip install -e .
+
 python -m sheetdiff a.xlsx b.xlsx --key "Sheet1:ID"
 ```
 
 Requires Python 3.9+. The only runtime dependency is `openpyxl`. Input: `.xlsx`, `.xlsm`, `.csv` (also `.tsv` / `.txt`, delimiter sniffed).
+
+> **Not published to PyPI**, so there is no `pip install sheetdiff`. The reasoning is in
+> [docs/releasing.md](docs/releasing.md) §6. In CI you are better off with the Action below — it installs the code at that tag and needs no package index.
 
 ## Usage
 

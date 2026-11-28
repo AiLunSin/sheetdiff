@@ -1,28 +1,20 @@
 name: release
 
-# 发布流程：打 tag -> 校验 -> 构建 -> 发布到 PyPI（OIDC 信任发布，无需 token）-> GitHub Release
+# 发布流程：打 tag -> 校验（版本/tag/测试/构建/冒烟）-> GitHub Release（附 sdist + wheel）
 #
-# 前置条件（只需配置一次，见 docs/releasing.md）：
-#   1. PyPI 项目页 -> Publishing -> 添加 “pending publisher”：
-#      owner / repo / workflow = release.yml / environment = pypi
-#   2. TestPyPI 同理，environment = testpypi
-#   3. GitHub 仓库 Settings -> Environments 建 pypi、testpypi（可加人工审批）
+# 这个项目不分发到 PyPI。安装途径只有两条，都不经过包索引：
+#   1. GitHub Action：`uses: AiLunSin/sheetdiff@v0.3.0`，action 内部装的是该 tag 的源码
+#   2. 库/CLI：`pip install git+https://github.com/AiLunSin/sheetdiff@v0.3.0`
+# 因此发布流水线里没有 token、没有 environment 审批、没有 OIDC 换 token 的环节。
+# 取舍理由见 docs/releasing.md §6。
 #
-# 手动演练：Actions -> release -> Run workflow（选 testpypi），只发 TestPyPI，不动正式包。
+# 手动跑（workflow_dispatch）只做校验与构建，不建 Release —— 发布必须由 tag 触发。
 
 on:
   push:
     tags:
       - "v*"
   workflow_dispatch:
-    inputs:
-      target:
-        description: Publish target for this manual run
-        type: choice
-        options:
-          - none
-          - testpypi
-        default: none
 
 concurrency:
   group: release-${{ github.ref }}
@@ -45,7 +37,7 @@ jobs:
           python-version: "3.12"
 
       # 版本号唯一来源是 sheetdiff/_version.py；tag 必须与之严格一致，
-      # 否则会出现 “tag 是 v0.3.0、PyPI 上却是 0.2.0” 这种无法撤销的事故。
+      # 否则会出现「tag 是 v0.3.0、产物元数据却是 0.2.0」这种装上了才发现的事故。
       - name: Check tag matches package version
         id: version
         env:
@@ -76,7 +68,7 @@ jobs:
             fi
             echo "tag '$TAG' matches package version '$version'"
           else
-            echo "::warning::not a tag build ($REF_TYPE/$TAG) — skipping tag check, publishing only to TestPyPI"
+            echo "::warning::not a tag build ($REF_TYPE/$TAG) — skipping tag check, no release will be created"
           fi
 
       - name: Unit tests
@@ -124,58 +116,11 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  publish-testpypi:
-    name: Publish to TestPyPI
-    needs: verify
-    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
-    runs-on: ubuntu-latest
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/p/sheetdiff
-    permissions:
-      id-token: write
-      contents: read
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
-
-      - name: Publish to TestPyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          repository-url: https://test.pypi.org/legacy/
-          packages-dir: dist/
-          print-hash: true
-
-  publish-pypi:
-    name: Publish to PyPI
-    needs: verify
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/p/sheetdiff
-    permissions:
-      id-token: write # Trusted Publishing（OIDC）
-      contents: read
-      attestations: write # PEP 740 来源证明
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
-
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist/
-          print-hash: true
-          attestations: true
-
   github-release:
     name: Create GitHub Release
-    needs: [verify, publish-pypi]
+    needs: [verify]
+    # 只有 tag 构建才建 Release；workflow_dispatch 只跑到 verify 为止。
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -189,26 +134,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
           gh release create "$TAG" dist/* \
             --title "sheetdiff $TAG" \
             --verify-tag \
             --generate-notes
-          # 生成的发布说明后面补一行 PyPI 链接（--notes 与 --generate-notes 同时用会互相覆盖）
-          body="$(gh release view "$TAG" --json body --jq .body)"
-          printf '%s\n\nPyPI: https://pypi.org/project/sheetdiff/%s/\n' "$body" "$VERSION" \
-            > "$RUNNER_TEMP/notes.md"
-          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
 
       - name: Job summary
         env:
+          TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.verify.outputs.version }}
+          REPO: ${{ github.repository }}
         run: |
           {
-            echo "### sheetdiff $VERSION published"
+            echo "### sheetdiff $VERSION released"
             echo
-            echo "- PyPI: https://pypi.org/project/sheetdiff/$VERSION/"
-            echo "- artifacts: sdist + wheel (attached to the release)"
+            echo "- action: \`uses: $REPO@$TAG\`"
+            echo "- library / CLI: \`pip install git+https://github.com/$REPO@$TAG\`"
+            echo "- assets: sdist + wheel (attached to the release)"
           } >> "$GITHUB_STEP_SUMMARY"
