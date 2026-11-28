@@ -44,7 +44,7 @@ dependencies = ["openpyxl>=3.1"]
 
 [project.optional-dependencies]
 # 运行时只需要 openpyxl；下面是开发与发布用的工具链。
-dev = ["pytest>=7", "ruff>=0.6", "mypy>=1.11", "coverage>=7"]
+dev = ["ruff>=0.6", "mypy>=1.11", "coverage>=7"]
 release = ["build>=1.2", "twine>=5"]
 
 [project.scripts]

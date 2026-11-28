@@ -13,7 +13,9 @@ name: release
 on:
   push:
     tags:
-      - "v*"
+      # 只认 x.y.z 形式。浮动 tag（v1）也会推上来，若匹配 "v*" 会让 verify 的
+      # 版本一致性检查必然失败（tag 是 v1、_version.py 是 0.4.0）。
+      - "v[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
 
 concurrency:
@@ -30,9 +32,9 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -109,7 +111,7 @@ jobs:
           "$RUNNER_TEMP/smoke/bin/sheetdiff" examples/items_v2.xlsx examples/items_v2.xlsx \
             --key "道具配置:ID" --fail-on any --quiet
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
@@ -125,7 +127,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/

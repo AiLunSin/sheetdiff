@@ -12,7 +12,7 @@ pre-commit install --install-hooks      # 可选但推荐
 python -m unittest discover -s tests -v
 ```
 
-只依赖 `openpyxl`，测试不依赖网络。`[dev]` 会装上 ruff / mypy / coverage / pytest。
+只依赖 `openpyxl`，测试不依赖网络。`[dev]` 会装上 ruff / mypy / coverage（测试用标准库 `unittest`，不需要 pytest）。
 
 ## 提交前自检
 

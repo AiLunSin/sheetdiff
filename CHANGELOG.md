@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- GitHub Actions 全部升到 Node 24 运行时：`checkout@v7` / `setup-python@v7` /
+  `upload-artifact@v7` / `download-artifact@v8`。原来 pin 的 v4/v5 已被强制跑在 Node 24 上，
+  每个 run 都挂一条 `Node.js 20 is deprecated` 告警，收紧之后会直接失败。
+- `release.yml` 的 tag 触发器从 `v*` 收窄为 `v[0-9]+.[0-9]+.[0-9]+`：浮动 tag（`v1`）
+  不该触发发布流程，否则 verify 的「tag 与 `_version.py` 一致」检查必然失败。
+
+### Fixed
+
+- `dev` extras 删掉没人用的 `pytest`（测试全用标准库 `unittest`，装它只是多等几秒）。
+- `docs/workstreams.md` 顶部补状态说明：Wave 0 的分派原文里「兼容 3.9」「17 个测试」
+  「40 万对硬上限」都是当时现状，不再当作当前约束。
+
 ## 0.4.0 — 2026-11-28
 
 ### Breaking
