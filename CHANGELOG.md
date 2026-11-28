@@ -19,6 +19,9 @@
   `toml` / `yaml` / `python`）。
 - 修掉过期表述：`usage.md` 的版本说明、`releasing.md` §2.2 的示例版本（0.3.0 改为 0.5.0，
   并说明版本号只有 `_version.py` 一处）。
+- `v0.4.0` 的 Release 说明改成手写正文（装法、破坏性改动、发布链路、质量、数字），替掉
+  `--generate-notes` 生成的那一行。以后发版要么照这个结构手写，要么改 `release.yml` 从
+  `CHANGELOG.md` 对应小节取正文。
 
 ### Changed
 
