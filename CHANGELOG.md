@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.3.0 — 2026-11-28
+
+引擎、命令行、报告、分发、文档五条线的收口版本。三项契约预留参数全部落地，
+无主键配对的硬上限被替代，十万行表格第一次真正可用。
+
+### Added
+
+- `--md PATH`：Markdown 报告，面向 PR 评论。总览表 + 结构变更 + 每表前 50 条单元格变更，
+  值里的 `|` 与换行会转义；批量模式下按 `01-items.md` 编号写目录。
+- `--config PATH` + `.sheetdiff.toml`：把常用参数写进配置文件。优先级为
+  「CLI 显式参数 > 命中的 `[[sheet]]` > 顶层标量 > 内置默认」，未知键直接报错。
+  Python 3.9 无需 `tomli` 也能用（内置受限解析器兜底）。
+- `--each BASE_DIR TARGET_DIR`：目录批量，两侧同名文件逐个比对；落单文件会被列出并以退出码 `2` 失败。
+- `bench/`：1 万 / 5 万 / 10 万行的基准脚本与实测数据，`bench/run.py` 可在 CI 里跑。
+- `docs/usage.md`、`docs/design.md`、`README.en.md`、`docs/releasing.md`，以及 `docs/api-contract.md` 的定稿说明。
+
+### Changed
+
+- **无主键行对齐重写**：删除 `_FUZZY_PAIR_BUDGET = 400_000` 硬上限，改为
+  「精确签名 → 单列分桶 → 桶内打分 → 残差按代价预算」。10 万行 × 30 列、30% 行被改动时
+  13.4 s 内正确配对 29908/30000 行；旧实现在同样场景下 1 万行就已经算不出来。
+- **加载内存**：去掉「值/公式两次解析」与中间副本，10 万行 × 30 列单文件峰值 341 MB → 97 MB，
+  加载耗时 40.3 s → 19.5 s。
+- **有主键路径的重复键**不再退化为二次方（`groups.pop(0)` → 队头指针）。
+- 版本号收敛到 `sheetdiff/_version.py` 单一来源，`pyproject.toml` 用 `dynamic` 读取。
+- 打包改为 PEP 639（`license = "Apache-2.0"` + `license-files`），元数据 2.4。
+- GitHub Action 内部固定用 `--fail-on any` 跑、再从 JSON 读 `structural`，因此
+  `changed` / `structural` 两个输出在 `fail-on: none` 下也不会撒谎。
+- HTML 报告加三级体积上限（单表 3000 条 / 300 行，全文 9000 / 1500，整页 2 MB），
+  超限折叠进 `<details>` 并标注总数。
+
+### Fixed
+
+- 批量里一个损坏的 `.xlsx` 不再中断整批（`BadZipFile` 被包成 `LoadError`）。
+- CSV 编码探测按 64 KB 截断解码，截在多字节字符中间会误判成 `gb18030`；改为增量解码。
+- 表头带 BOM 时列名变成 `\ufeffID`。
+- HTML 里每张表都用 `id="filter"`，只有第一张表的搜索框生效。
+- `--key "表名:ID"` 表名写错时静默退化成无主键对齐，现在会告警（近似名还会提示「不完全一致」）。
+
 ## 0.2.0 — 2026-11-28
 
 ### Changed

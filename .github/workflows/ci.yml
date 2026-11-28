@@ -40,7 +40,8 @@ jobs:
           set +e
           sheetdiff examples/items_v1.xlsx examples/items_v2.xlsx \
             --key "道具配置:ID" --key "关卡配置:ID" \
-            --html out/report.html --json out/report.json --xlsx out/report.xlsx
+            --html out/report.html --json out/report.json --xlsx out/report.xlsx \
+            --md out/report.md
           code=$?
           set -e
           test "$code" -eq 1
