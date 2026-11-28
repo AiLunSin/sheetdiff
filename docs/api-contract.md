@@ -2,8 +2,8 @@
 
 [← 返回 README](../README.md) · 相关：[usage.md](usage.md) · [design.md](design.md)
 
-> 这份文档是并行开发的**唯一真相**。多个会话同时改代码时，所有跨模块的调用都以此为准。
-> 改契约需要单独走一次变更，不能在功能 PR 里顺手改。
+> 并行开发的唯一依据。多个会话同时改代码时，所有跨模块调用以此为准。改契约要单独走一次
+> 变更，不能在功能 PR 里顺手改。
 
 版本：v1 · 冻结于 2026-11-28
 
@@ -44,7 +44,7 @@ def load_book(path: str, header_row: Optional[int] = None, max_rows: int = 0,
               sheet_name: Optional[str] = None) -> Book
 ```
 
-**新增参数只能加在末尾且必须有默认值。** 不允许重命名、不允许改为位置参数。
+新增参数只能加在末尾且必须有默认值。不允许重命名，不允许改为位置参数。
 
 ### 1.2 0.3.0 已实现（WS-S2 提供，签名冻结）
 
@@ -62,10 +62,11 @@ class Config:
 class ConfigError(ValueError): ...
 ```
 
-> 注意：0.4 起 `requires-python` 是 **3.11**，所以注解用 PEP 585/604（`list[int]`、`str | None`）。
-> 本节签名里的 `Optional[...]` / `List[...]` 是同一类型的旧写法，语义等价。
+0.4 起 `requires-python` 是 3.11，注解用 PEP 585/604（`list[int]`、`str | None`）。本节签名里的
+`Optional[...]` / `List[...]` 是同一类型的旧写法，语义等价。
 
-`merge_options` 的语义：`defaults` → 命中的 `[[sheet]]` 覆盖 → 显式 CLI 参数覆盖（CLI 优先级最高）。优先级实现放在 WS-P3（CLI 层），`merge_options` 只负责前两层。
+`merge_options` 的语义：`defaults` 先被命中的 `[[sheet]]` 覆盖，再被显式 CLI 参数覆盖。
+优先级实现放在 WS-P3（CLI 层），`merge_options` 只负责前两层。
 
 ### 1.3 结果模型（字段只增不减）
 
@@ -125,20 +126,21 @@ class ConfigError(ValueError): ...
 `--strict-types` `--min-similarity` `--header-row` `--max-rows` `--no-formulas`
 `--html` `--json` `--xlsx` `--fail-on` `--quiet` `--version`
 
-退出码：`0` 无差异 · `1` 按 `--fail-on` 判定有差异 · `2` 用法/读取/写报告错误。
+退出码：`0` 无差异，`1` 按 `--fail-on` 判定有差异，`2` 用法、读取或写报告错误。
 
 ### 3.2 0.3.0 已实现（原预留项）
 
 | 参数 | 语义 |
 | --- | --- |
 | `--config PATH` | 读取 `.sheetdiff.toml`，CLI 显式参数优先 |
-| `--md PATH` | 输出 Markdown 报告；与 `--html/--json/--xlsx` 同构：单对模式写文件，`--each` 模式按 `01-items.md` 编号写目录 |
+| `--md PATH` | 输出 Markdown 报告，与 `--html/--json/--xlsx` 同构：单对模式写文件，`--each` 模式按 `01-items.md` 编号写目录 |
 | `--each BASE_DIR TARGET_DIR` | 目录批量：两侧同名文件逐个比对 |
 
-`--each` 由预留的单参数 `--each DIR` 改为两个目录：配对天然需要两侧，单参数无法表达。已在 0.3.0 定稿。
-`--html/--json/--xlsx/--md` 在 `--each` 下一律按输出目录解释，传文件路径报错（退出码 `2`）。
+`--each` 由预留的单参数 `--each DIR` 改为两个目录，配对天然需要两侧，单参数无法表达，
+已在 0.3.0 定稿。`--html/--json/--xlsx/--md` 在 `--each` 下一律按输出目录解释，传文件路径
+报错（退出码 `2`）。
 
-以上参数全部出现在 `--help` 里；新增参数必须先改本节再实现。
+以上参数全部出现在 `--help` 里。新增参数必须先改本节再实现。
 
 ---
 
@@ -161,15 +163,16 @@ ignore_columns = ["备注"]
 ```
 
 规则：
+
 - 顶层允许键：`fail_on`、`ignore_columns`、`ignore_sheets`、`tolerance`、`min_similarity`、
   `case_sensitive`、`strict_types`、`include_formulas`。
 - `[[sheet]]` 必须有 `name`，其余键与顶层同集合，外加 `key`。
-- 未知键 → 抛 `ConfigError`（不静默忽略）。`ConfigError` 继承 `ValueError`。
-- 缺失文件 → `ConfigError`；非法 TOML → `ConfigError`。
+- 未知键抛 `ConfigError`，不静默忽略。`ConfigError` 继承 `ValueError`。
+- 缺失文件抛 `ConfigError`，非法 TOML 也抛 `ConfigError`。
 
 ---
 
 ## 5. 变更流程
 
-改契约 = 开一个独立 PR，标题以 `contract:` 开头，且必须同时更新本文档与受影响的测试。
+改契约要开一个独立 PR，标题以 `contract:` 开头，同时更新本文档与受影响的测试。
 功能 PR 里出现契约变更，一律退回。
