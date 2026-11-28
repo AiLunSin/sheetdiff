@@ -44,7 +44,7 @@ git clone https://github.com/AiLunSin/sheetdiff && cd sheetdiff && pip install -
 python -m sheetdiff a.xlsx b.xlsx --key "Sheet1:ID"
 ```
 
-Requires Python 3.9+. The only runtime dependency is `openpyxl`. Input: `.xlsx`, `.xlsm`, `.csv` (also `.tsv` / `.txt`, delimiter sniffed).
+Requires Python 3.11+. The only runtime dependency is `openpyxl`. Input: `.xlsx`, `.xlsm`, `.csv` (also `.tsv` / `.txt`, delimiter sniffed).
 
 > **Not published to PyPI**, so there is no `pip install sheetdiff`. The reasoning is in
 > [docs/releasing.md](docs/releasing.md) §6. In CI you are better off with the Action below — it installs the code at that tag and needs no package index.

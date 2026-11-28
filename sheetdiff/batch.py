@@ -14,7 +14,6 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
-from typing import List, Tuple
 
 #: Suffixes :func:`sheetdiff.loader.load_book` can actually read.
 SPREADSHEET_SUFFIXES = (".xlsx", ".xlsm", ".csv", ".tsv")
@@ -31,11 +30,11 @@ class BatchError(ValueError):
 class BatchPlan:
     """What a batch run would compare, plus what it cannot."""
 
-    pairs: List[Tuple[str, str]] = field(default_factory=list)
-    unpaired_base: List[str] = field(default_factory=list)
-    unpaired_target: List[str] = field(default_factory=list)
+    pairs: list[tuple[str, str]] = field(default_factory=list)
+    unpaired_base: list[str] = field(default_factory=list)
+    unpaired_target: list[str] = field(default_factory=list)
     #: Files that look like spreadsheets but cannot be read (.xls, .ods, ...).
-    unreadable: List[str] = field(default_factory=list)
+    unreadable: list[str] = field(default_factory=list)
 
     @property
     def complete(self) -> bool:
@@ -80,7 +79,7 @@ def plan_batch(src_dir: str, dst_dir: str, pattern: str = "*.xlsx") -> BatchPlan
     return plan
 
 
-def pair_files(src_dir: str, dst_dir: str, pattern: str = "*.xlsx") -> List[Tuple[str, str]]:
+def pair_files(src_dir: str, dst_dir: str, pattern: str = "*.xlsx") -> list[tuple[str, str]]:
     """The ``(base, target)`` pairs of a batch, in file-name order.
 
     Use :func:`plan_batch` when you also need to know about files that had no
@@ -109,9 +108,9 @@ def _require_dir(path: str, label: str) -> str:
     return path
 
 
-def _candidates(directory: str, pattern: str, plan: BatchPlan) -> List[str]:
+def _candidates(directory: str, pattern: str, plan: BatchPlan) -> list[str]:
     names = [name for name in os.listdir(directory) if _matches(name, pattern)]
-    readable: List[str] = []
+    readable: list[str] = []
     for name in sorted(names):
         path = os.path.join(directory, name)
         if not os.path.isfile(path):

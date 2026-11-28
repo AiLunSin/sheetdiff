@@ -287,7 +287,7 @@ python -m venv .tmp/rel/smoke
   PEP 639 下不能同时保留 `License :: OSI Approved :: ...` classifier，setuptools 会直接报错，
   所以 classifiers 里没有 License 那一行。
 - **`requires = ["setuptools>=77"]`**：PEP 639 支持从这个版本开始。构建隔离会自动装，
-  不影响使用者；`requires-python` 仍是 3.9。
+  不影响使用者；`requires-python` 是 3.11（3.9/3.10 均已结束支持）。
 - **不引入运行时依赖以外的包**：`openpyxl` 是唯一硬依赖，`dev` / `release` 是可选 extras。
 - **sdist 里带 `tests/`**：发行包里能跑回归，代价是几十 KB。
 

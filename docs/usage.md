@@ -39,7 +39,7 @@ sheetdiff  items_v1.xlsx → items_v2.xlsx
 
 安装后也可以用短命令 `sheetdiff`（`pyproject.toml` 的 `[project.scripts]` 注册），与 `python -m sheetdiff` 完全等价。若 PATH 里已有同名程序，用 `python -m sheetdiff` 消除歧义。
 
-要求 Python 3.9+，唯一运行时依赖 `openpyxl>=3.1`。
+要求 Python 3.11+（3.9/3.10 均已结束支持），唯一运行时依赖 `openpyxl>=3.1`。配置文件的 TOML 解析直接用标准库 `tomllib`，不再需要 `tomli`。
 
 ---
 
@@ -542,7 +542,7 @@ gh pr comment "$PR" --body-file diff.md
 | `[[sheet]] 必须写成数组表，即 [[sheet]]` | 2 | 用了 `[sheet]` 单表写法 |
 | `第 N 个 [[sheet]] 缺少 name` | 2 | 每个 `[[sheet]]` 都要有 `name` |
 | `的 key 不能为空` | 2 | `key = []` 会静默退化，直接被拒 |
-| `不是合法的 TOML` / `配置文件需要 UTF-8 编码` | 2 | 修格式或转编码（`tomllib`/`tomli` 都试过才报错） |
+| `不是合法的 TOML` / `配置文件需要 UTF-8 编码` | 2 | 修格式或转编码；报错里带 `tomllib` 给出的行列号 |
 | `--each 与位置参数 base / target 不能同时使用` | 2 | 二选一 |
 | `需要 base 与 target 两个文件，或使用 --each BASE_DIR TARGET_DIR` | 2 | 啥都没给 |
 | `基准目录不存在 / 不是一个目录` | 2 | `--each` 的两个参数必须是目录 |
@@ -556,7 +556,7 @@ gh pr comment "$PR" --body-file diff.md
 
 ## 11. 兼容性与版本
 
-- **Python 3.9+**，代码不使用 `match`、`X | Y` 类型语法。
+- **Python 3.11+**。类型注解用 PEP 585/604（`list[int]`、`X | None`），TOML 用标准库 `tomllib`。
 - **运行时依赖只有 `openpyxl`**，不引入 pandas。
 - **JSON `schema_version: 1`**：字段只增不减；破坏性变更会加一。
 - **库 API 已冻结**：新增参数只能加在末尾且必须有默认值（见 [api-contract.md](api-contract.md) §1）。

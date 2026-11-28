@@ -21,7 +21,7 @@ import math
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Any, Optional, Tuple
+from typing import Any
 
 _NUM_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 _WS_RE = re.compile(r"\s+")
@@ -35,6 +35,13 @@ class CellOpts:
     collapse_ws: bool = True
     tolerance: float = 1e-9
     strict_types: bool = False
+
+
+#: Shared default for the public signatures that take ``opts``. ``CellOpts`` is
+#: frozen, and a ``CellOpts()`` default would be evaluated once at def-time
+#: anyway -- so this is the same object, just named instead of looking like an
+#: accident.
+DEFAULT_CELL_OPTS = CellOpts()
 
 
 def is_blank(value: Any) -> bool:
@@ -75,7 +82,7 @@ def text_key(value: str, opts: CellOpts) -> str:
     return text
 
 
-def as_number(value: Any) -> Optional[float]:
+def as_number(value: Any) -> float | None:
     """Best-effort numeric view of a cell. Returns None when it is not a number.
 
     Booleans are deliberately excluded: ``True`` is not ``1`` for our purposes.
@@ -118,7 +125,7 @@ def _round_number(number: float, tolerance: float) -> Any:
     return round(number, max(0, min(12, digits)))
 
 
-def cell_key(value: Any, opts: CellOpts = CellOpts()) -> Tuple[str, Any]:
+def cell_key(value: Any, opts: CellOpts = DEFAULT_CELL_OPTS) -> tuple[str, Any]:
     """Hashable identity of a cell, used for row hashing and key grouping."""
     kind = kind_of(value)
     if kind == "blank":
@@ -138,7 +145,7 @@ def cell_key(value: Any, opts: CellOpts = CellOpts()) -> Tuple[str, Any]:
     return ("other", str(value))
 
 
-def compare_cells(a: Any, b: Any, opts: CellOpts = CellOpts()) -> Tuple[bool, str]:
+def compare_cells(a: Any, b: Any, opts: CellOpts = DEFAULT_CELL_OPTS) -> tuple[bool, str]:
     """Compare two cells.
 
     Returns ``(equal, reason)`` where reason is one of ``""``, ``"value"`` or
@@ -180,7 +187,7 @@ def _numbers_equal(a: float, b: float, tolerance: float) -> bool:
     return abs(a - b) <= abs(tolerance)
 
 
-def similarity(a: Any, b: Any, opts: CellOpts = CellOpts()) -> float:
+def similarity(a: Any, b: Any, opts: CellOpts = DEFAULT_CELL_OPTS) -> float:
     """0..1 cell similarity used for fuzzy row pairing (no primary key)."""
     equal, _ = compare_cells(a, b, opts)
     if equal:

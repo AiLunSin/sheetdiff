@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Breaking
+
+- **`requires-python` 从 `>=3.9` 抬到 `>=3.11`。** 3.9 已于 2025-10 结束支持、3.10 在 2026-10 结束，
+  继续为它们付兼容成本不再划算（下次发版建议 `0.4.0`）。连带影响：
+  - 类型注解全面改用 PEP 585/604（`list[str]`、`dict[str, int]`、`X | None`），不再使用
+    `typing.List` / `Optional`；`from __future__ import annotations` 仍保留，但不再承担兼容职责。
+  - 配置文件解析直接用标准库 `tomllib`，删掉 `tomli` 兜底与 180 行手写 TOML 子集解析器
+    （`sheetdiff/config.py` 560 → 305 行）。
+  - CI 矩阵 3.9/3.12/3.13 → 3.11/3.12/3.13。
+
+### Added
+
+- `.pre-commit-config.yaml`：ruff（含自动修）、ruff-format、mypy 在提交时跑，完整单测在推送前跑。
+- CI 新增 `quality` 作业：ruff check / ruff format --check / mypy / coverage（门槛 88%）。
+- `tests/test_normalize.py`（19 例）：值归一化的类型、货币与百分号、日期精度、NaN/inf、大小写。
+- `tests/test_api.py`（7 例）：库入口 `diff_files` 的完整参数面。
+
 ### Changed
 
 - **不再分发到 PyPI。** 项目的分发单元是 GitHub Action 与可 git 安装的库，`action.yml` 本来就是
@@ -12,6 +29,16 @@
     README / README.en / docs/usage.md（含 GitLab CI 示例）同步。
   - `scripts/bootstrap-github.ps1` 不再建 `pypi` / `testpypi` environment、不再设审批人。
   - 取舍与恢复条件记在 [docs/releasing.md](docs/releasing.md) §6。
+
+### Fixed
+
+- `tests/test_engine.py` 里 `test_corrupt_xlsx_becomes_a_load_error` 被重复定义两次，后一个静默覆盖
+  前一个 —— 等于这个用例一直只跑了一份。
+- `report.py` 的 `render_html` 里 `capped` 赋值后从未读取（生效的是传给 `_render_html` 的参数）。
+- `align.py` 的 `_blocked_match` 把一个集合和一个整数都叫 `distinct`，类型检查过不去；
+  `diff.py` 复用了外层的 `base_sheet` / `target_sheet` 变量名，窄化后类型对不上。
+- 三处 `CellOpts()` 作为默认参数就地构造，改为模块级 `DEFAULT_CELL_OPTS`（`CellOpts` 是 frozen
+  dataclass，语义不变，只是不再看起来像笔误）。
 
 ## 0.3.0 — 2026-11-28
 

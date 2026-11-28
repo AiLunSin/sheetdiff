@@ -32,8 +32,9 @@ import io
 import itertools
 import re
 import zipfile
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
-from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import Any
 
 from .normalize import is_blank
 from .types import Book, Sheet
@@ -57,9 +58,9 @@ class LoadError(ValueError):
 
 def load_book(
     path: str,
-    header_row: Optional[int] = None,
+    header_row: int | None = None,
     max_rows: int = 0,
-    sheet_name: Optional[str] = None,
+    sheet_name: str | None = None,
 ) -> Book:
     """Load ``path`` into a :class:`Book`.
 
@@ -94,7 +95,7 @@ def load_book(
     return book
 
 
-def _coerce(value: Any, intern: Optional[Dict[str, str]] = None) -> Any:
+def _coerce(value: Any, intern: dict[str, str] | None = None) -> Any:
     if isinstance(value, str):
         if intern is None:
             return value
@@ -109,11 +110,11 @@ def _coerce(value: Any, intern: Optional[Dict[str, str]] = None) -> Any:
     return str(value)
 
 
-def _coerce_row(values: Iterable[Any], intern: Optional[Dict[str, str]]) -> List[Any]:
+def _coerce_row(values: Iterable[Any], intern: dict[str, str] | None) -> list[Any]:
     return [_coerce(value, intern) for value in values]
 
 
-def _load_xlsx(path: Path, header_row: Optional[int], max_rows: int) -> Book:
+def _load_xlsx(path: Path, header_row: int | None, max_rows: int) -> Book:
     try:
         import openpyxl
     except ImportError as exc:  # pragma: no cover
@@ -127,10 +128,10 @@ def _load_xlsx(path: Path, header_row: Optional[int], max_rows: int) -> Book:
         except Exception:  # noqa: BLE001 - formulas are a nice-to-have
             formula_wb = None
 
-    sheets: List[Sheet] = []
+    sheets: list[Sheet] = []
     try:
         for ws in values_wb.worksheets:
-            formula_rows: Optional[Iterator[Sequence[Any]]] = None
+            formula_rows: Iterator[Sequence[Any]] | None = None
             if formula_wb is not None:
                 try:
                     formula_rows = formula_wb[ws.title].iter_rows(values_only=True)
@@ -198,7 +199,7 @@ def _file_has_formulas(path: Path) -> bool:
     return False
 
 
-def _load_csv(path: Path, header_row: Optional[int], max_rows: int) -> Book:
+def _load_csv(path: Path, header_row: int | None, max_rows: int) -> Book:
     encoding = _detect_encoding(path)
     try:
         with path.open("r", encoding=encoding, newline="") as handle:
@@ -215,7 +216,7 @@ def _load_csv(path: Path, header_row: Optional[int], max_rows: int) -> Book:
     return Book(path=str(path), fmt="csv", sheets=[sheet])
 
 
-def _iter_csv_rows(path: Path, encoding: str, dialect: Any) -> Iterator[List[Any]]:
+def _iter_csv_rows(path: Path, encoding: str, dialect: Any) -> Iterator[list[Any]]:
     """Stream the file instead of materialising text + rows at once."""
     try:
         handle = path.open("r", encoding=encoding, newline="")
@@ -235,7 +236,7 @@ def _iter_csv_rows(path: Path, encoding: str, dialect: Any) -> Iterator[List[Any
                 yield row
 
 
-def _fallback_rows(path: Path, dialect: Any, encoding: str) -> List[List[Any]]:
+def _fallback_rows(path: Path, dialect: Any, encoding: str) -> list[list[Any]]:
     try:
         text = path.read_bytes().decode(encoding, errors="replace")
     except LookupError:  # pragma: no cover - defensive
@@ -273,7 +274,7 @@ def _detect_encoding(path: Path) -> str:
     return "utf-8"
 
 
-def _parse_csv_cell(cell: Optional[str]) -> Any:
+def _parse_csv_cell(cell: str | None) -> Any:
     if cell is None:
         return None
     text = cell.strip()
@@ -287,8 +288,8 @@ def _parse_csv_cell(cell: Optional[str]) -> Any:
 def _build_sheet(
     name: str,
     rows_iter: Iterable[Sequence[Any]],
-    formula_rows: Optional[Iterable[Sequence[Any]]] = None,
-    header_row: Optional[int] = None,
+    formula_rows: Iterable[Sequence[Any]] | None = None,
+    header_row: int | None = None,
     max_rows: int = 0,
 ) -> Sheet:
     """Build a :class:`Sheet` from a row iterator, without a second copy.
@@ -298,12 +299,12 @@ def _build_sheet(
     but still counted for formula coordinates, and trailing blanks vanish
     because blank rows are never kept.
     """
-    intern: Dict[str, str] = {}
+    intern: dict[str, str] = {}
     # header_row=0 and None both mean "first non-empty row".
     pinned = (header_row - 1) if header_row else None
-    header: Optional[List[Any]] = None
-    data: List[List[Any]] = []
-    formulas: Dict[Tuple[int, int], str] = {}
+    header: list[Any] | None = None
+    data: list[list[Any]] = []
+    formulas: dict[tuple[int, int], str] = {}
     widest = 0
     saw_rows = False
 
@@ -359,8 +360,8 @@ def _build_sheet(
     return Sheet(name=name, columns=columns, rows=data, formulas=formulas)
 
 
-def _make_columns(header: Sequence[Any], width: int) -> List[str]:
-    columns: List[str] = []
+def _make_columns(header: Sequence[Any], width: int) -> list[str]:
+    columns: list[str] = []
     seen: dict = {}
     for index in range(width):
         value = header[index] if index < len(header) else None
@@ -373,5 +374,3 @@ def _make_columns(header: Sequence[Any], width: int) -> List[str]:
             label = f"{label} #{count}"
         columns.append(label)
     return columns
-
-

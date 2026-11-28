@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 
 @dataclass
@@ -11,10 +11,10 @@ class Sheet:
     """A single table: a header row plus rectangular data rows."""
 
     name: str
-    columns: List[str] = field(default_factory=list)
-    rows: List[List[Any]] = field(default_factory=list)
+    columns: list[str] = field(default_factory=list)
+    rows: list[list[Any]] = field(default_factory=list)
     # (data_row_index, column_index) -> raw formula text, xlsx sources only
-    formulas: Dict[Tuple[int, int], str] = field(default_factory=dict)
+    formulas: dict[tuple[int, int], str] = field(default_factory=dict)
 
     @property
     def row_count(self) -> int:
@@ -40,13 +40,13 @@ class Book:
 
     path: str
     fmt: str
-    sheets: List[Sheet] = field(default_factory=list)
+    sheets: list[Sheet] = field(default_factory=list)
 
     @property
-    def sheet_names(self) -> List[str]:
+    def sheet_names(self) -> list[str]:
         return [s.name for s in self.sheets]
 
-    def sheet(self, name: str) -> Optional[Sheet]:
+    def sheet(self, name: str) -> Sheet | None:
         for sheet in self.sheets:
             if sheet.name == name:
                 return sheet

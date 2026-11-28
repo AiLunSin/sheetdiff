@@ -14,7 +14,6 @@ from sheetdiff import ConfigError
 from sheetdiff.config import (
     Config,
     _loads,
-    _loads_subset,
     fail_on_from_config,
     load_config,
     merge_options,
@@ -161,7 +160,7 @@ keys = ["ID"]
         with self.assertRaises(ConfigError):
             load_config(path)
 
-        path = self.write('ignore_columns = []\n', name="empty-list.toml")
+        path = self.write("ignore_columns = []\n", name="empty-list.toml")
         self.assertEqual(load_config(path).defaults["ignore_columns"], [])
 
     def test_config_error_is_a_value_error_and_exported(self):
@@ -236,17 +235,16 @@ class MergeTests(ConfigTestCase):
         )
 
 
-class TomlSubsetTests(ConfigTestCase):
-    """The 3.9/3.10 fallback parser must read the documented schema exactly."""
+class TomlParsingTests(ConfigTestCase):
+    """The documented schema must parse through the real ``tomllib`` path."""
 
-    TEXT = """
-# comment
+    TEXT = """# comment
 fail_on = "structural"   # trailing comment
 tolerance = 1e-9
 min_similarity = 0.6
 case_sensitive = false
 ignore_columns = [
-    "更新时间",  # 行内注释
+    "更新时间",
     "导出人",
 ]
 ignore_sheets = ["草稿", ]
@@ -257,8 +255,8 @@ key = ["ID", "子ID"]
 include_formulas = true
 """
 
-    def test_subset_reads_the_documented_schema(self):
-        parsed = _loads_subset(self.TEXT, "<inline>")
+    def test_documented_schema_parses(self):
+        parsed = _loads(self.TEXT, "<inline>")
         self.assertEqual(parsed["fail_on"], "structural")
         self.assertEqual(parsed["tolerance"], 1e-9)
         self.assertEqual(parsed["min_similarity"], 0.6)
@@ -269,43 +267,19 @@ include_formulas = true
         self.assertEqual(parsed["sheet"][0]["key"], ["ID", "子ID"])
         self.assertIs(parsed["sheet"][0]["include_formulas"], True)
 
-    def test_subset_agrees_with_the_real_toml_parser(self):
-        try:
-            import tomllib
-        except ImportError:  # pragma: no cover - 只有 3.9/3.10 会走到
-            self.skipTest("stdlib tomllib 不可用")
-        self.assertEqual(_loads_subset(self.TEXT, "<inline>"), tomllib.loads(self.TEXT))
-
-    def test_subset_handles_escapes_and_literal_strings(self):
-        parsed = _loads_subset('a = "x\\ty"\nb = \'C:\\tmp\'\n', "<inline>")
-        self.assertEqual(parsed["a"], "x\ty")
-        self.assertEqual(parsed["b"], "C:\\tmp")
-
-    def test_subset_rejects_what_it_does_not_understand(self):
+    def test_invalid_toml_is_a_config_error(self):
         with self.assertRaises(ConfigError) as ctx:
-            _loads_subset('name = """多行"""\n', "<inline>")
-        self.assertIn("多行", str(ctx.exception))
+            _loads("a = 1\na = 2\n", "<inline>")  # 重复键
+        self.assertIn("不是合法的 TOML", str(ctx.exception))
 
-        with self.assertRaises(ConfigError):
-            _loads_subset("a = 1\na = 2\n", "<inline>")  # 重复键
-
-    def test_subset_parses_integers_and_negative_floats(self):
-        parsed = _loads_subset("a = 1_000\nb = -0.5\nc = 2e3\n", "<inline>")
-        self.assertEqual(parsed, {"a": 1000, "b": -0.5, "c": 2000.0})
-
-    def test_loader_and_subset_produce_the_same_config(self):
+    def test_inline_text_and_file_agree(self):
         path = self.write(self.TEXT)
-        from_subset = merge_options(validate(_loads_subset(self.TEXT, "<inline>"), "<inline>"), "道具表")
+        from_text = merge_options(validate(_loads(self.TEXT, "<inline>"), "<inline>"), "道具表")
         from_disk = merge_options(load_config(path), "道具表")
-        self.assertEqual(from_subset.keys, from_disk.keys)
-        self.assertEqual(from_subset.ignore_columns, from_disk.ignore_columns)
-        self.assertEqual(from_subset.cell.tolerance, from_disk.cell.tolerance)
-        self.assertEqual(from_subset.include_formulas, from_disk.include_formulas)
-
-    def test_loads_falls_back_only_when_no_parser_is_installed(self):
-        # 有 tomllib/tomli 时走完整解析器，结果必须一致。
-        parsed = _loads(self.TEXT, "<inline>")
-        self.assertEqual(parsed, _loads_subset(self.TEXT, "<inline>"))
+        self.assertEqual(from_text.keys, from_disk.keys)
+        self.assertEqual(from_text.ignore_columns, from_disk.ignore_columns)
+        self.assertEqual(from_text.cell.tolerance, from_disk.cell.tolerance)
+        self.assertEqual(from_text.include_formulas, from_disk.include_formulas)
 
 
 if __name__ == "__main__":

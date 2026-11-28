@@ -9,7 +9,7 @@ name = "sheetdiff"
 dynamic = ["version"]
 description = "Key-aligned spreadsheet diff: reordered rows and renamed columns are not changes."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "sheetdiff contributors" }]
@@ -32,8 +32,6 @@ classifiers = [
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.9",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
@@ -46,7 +44,7 @@ dependencies = ["openpyxl>=3.1"]
 
 [project.optional-dependencies]
 # 运行时只需要 openpyxl；下面是开发与发布用的工具链。
-dev = ["pytest>=7", "ruff>=0.6", "mypy>=1.11"]
+dev = ["pytest>=7", "ruff>=0.6", "mypy>=1.11", "coverage>=7"]
 release = ["build>=1.2", "twine>=5"]
 
 [project.scripts]
@@ -61,16 +59,19 @@ Changelog = "https://github.com/AiLunSin/sheetdiff/blob/main/CHANGELOG.md"
 "CI" = "https://github.com/AiLunSin/sheetdiff/actions/workflows/ci.yml"
 
 # --- 工具配置：预置好，避免多个工作流争抢这个文件 ---
+# requires-python 是 3.11 起：3.9 已于 2025-10 结束支持、3.10 在 2026-10 结束，
+# 因此类型注解直接写 PEP 585/604（list[int] / X | None），不再用 typing.List / Optional，
+# 也不需要靠 `from __future__ import annotations` 兜住运行时求值。
 [tool.ruff]
 line-length = 110
-target-version = "py39"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E501"]
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.11"
 files = ["sheetdiff"]
 ignore_missing_imports = true
 warn_unused_ignores = true
@@ -80,3 +81,14 @@ packages = ["sheetdiff"]
 
 [tool.setuptools.dynamic]
 version = { attr = "sheetdiff._version.__version__" }
+
+[tool.coverage.run]
+source = ["sheetdiff"]
+# __main__.py 只有三行 `raise SystemExit(main())`，等价路径由 CLI 的测试覆盖，
+# 单独为它写一个子进程测试只会拖慢套件。
+omit = ["sheetdiff/__main__.py"]
+
+[tool.coverage.report]
+show_missing = true
+# 当前实测 91%（不含 __main__.py），最低的文件是 loader 84%；留 3 个点余量。
+fail_under = 88

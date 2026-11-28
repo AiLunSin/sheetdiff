@@ -57,7 +57,9 @@ def sheet(
 
 
 def result(*sheets: SheetDiff) -> DiffResult:
-    return DiffResult(base_path="examples/items_v1.xlsx", target_path="examples/items_v2.xlsx", sheets=list(sheets))
+    return DiffResult(
+        base_path="examples/items_v1.xlsx", target_path="examples/items_v2.xlsx", sheets=list(sheets)
+    )
 
 
 def many_cells(count: int, sheet_name: str = "道具表") -> list:
@@ -162,7 +164,9 @@ class MarkdownTests(unittest.TestCase):
     def test_cell_limit_is_applied_per_sheet(self):
         text = report.render_markdown(result(sheet("道具表", cells=many_cells(120))))
         self.assertIn("仅显示前 50 条，共 120 条", text)
-        self.assertEqual(len([line for line in text.splitlines() if line.startswith("| ") and "攻击力" in line]), 50)
+        self.assertEqual(
+            len([line for line in text.splitlines() if line.startswith("| ") and "攻击力" in line]), 50
+        )
 
     def test_write_markdown_with_path_writes_file(self):
         os.makedirs(_TMP_ROOT, exist_ok=True)
@@ -256,12 +260,15 @@ class HtmlSizeTests(unittest.TestCase):
 
 class ContractTests(unittest.TestCase):
     def test_public_signatures_are_unchanged(self):
+        # 注解的拼写随 3.11 地板变成 PEP 604（Optional[str] -> str | None），
+        # 参数名、顺序、默认值不变；这几个字符串就是「签名没被别人动过」的钉子。
         self.assertEqual(
-            str(inspect.signature(report.render_html)), "(result: 'DiffResult', title: 'Optional[str]' = None) -> 'str'"
+            str(inspect.signature(report.render_html)),
+            "(result: 'DiffResult', title: 'str | None' = None) -> 'str'",
         )
         self.assertEqual(
             str(inspect.signature(report.write_html)),
-            "(result: 'DiffResult', path: 'str', title: 'Optional[str]' = None) -> 'str'",
+            "(result: 'DiffResult', path: 'str', title: 'str | None' = None) -> 'str'",
         )
         for name in ("write_json", "write_xlsx"):
             params = list(inspect.signature(getattr(report, name)).parameters)

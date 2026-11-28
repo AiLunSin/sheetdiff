@@ -36,11 +36,12 @@ answer, and never as an out-of-memory kill.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
-from typing import Any, Dict, Iterable, List, Sequence, Set, Tuple
+from typing import Any
 
-from .normalize import CellOpts, cell_key, is_blank, normalize_name, similarity
+from .normalize import DEFAULT_CELL_OPTS, CellOpts, cell_key, is_blank, normalize_name, similarity
 from .types import Sheet
 
 # Cell keys are pure functions of the value, and config tables repeat the same
@@ -71,30 +72,30 @@ _MIN_BLOCK_DISTINCT = 4
 
 @dataclass
 class ColumnMap:
-    pairs: List[Tuple[int, int]] = field(default_factory=list)
-    added: List[int] = field(default_factory=list)
-    removed: List[int] = field(default_factory=list)
-    renamed: List[Tuple[int, int]] = field(default_factory=list)
+    pairs: list[tuple[int, int]] = field(default_factory=list)
+    added: list[int] = field(default_factory=list)
+    removed: list[int] = field(default_factory=list)
+    renamed: list[tuple[int, int]] = field(default_factory=list)
     reordered: bool = False
 
     @property
-    def old_to_new(self) -> Dict[int, int]:
+    def old_to_new(self) -> dict[int, int]:
         return {old: new for old, new in self.pairs}
 
     @property
-    def new_to_old(self) -> Dict[int, int]:
+    def new_to_old(self) -> dict[int, int]:
         return {new: old for old, new in self.pairs}
 
 
 @dataclass
 class RowAlignment:
-    pairs: List[Tuple[int, int, float]] = field(default_factory=list)
-    removed: List[int] = field(default_factory=list)
-    added: List[int] = field(default_factory=list)
+    pairs: list[tuple[int, int, float]] = field(default_factory=list)
+    removed: list[int] = field(default_factory=list)
+    added: list[int] = field(default_factory=list)
     # (display key, count in base, count in target)
-    duplicate_keys: List[Tuple[str, int, int]] = field(default_factory=list)
+    duplicate_keys: list[tuple[str, int, int]] = field(default_factory=list)
     # (key display, base row indices, target row indices) for blank-key rows
-    blank_keys: List[Tuple[List[int], List[int]]] = field(default_factory=list)
+    blank_keys: list[tuple[list[int], list[int]]] = field(default_factory=list)
     reordered: bool = False
 
 
@@ -105,9 +106,9 @@ class _KeyCache:
 
     def __init__(self, opts: CellOpts) -> None:
         self.opts = opts
-        self.cache: Dict[Any, Tuple[str, Any]] = {}
+        self.cache: dict[Any, tuple[str, Any]] = {}
 
-    def key(self, value: Any) -> Tuple[str, Any]:
+    def key(self, value: Any) -> tuple[str, Any]:
         cache = self.cache
         try:
             cached = cache.get(value)
@@ -130,8 +131,8 @@ def _column_values(
     index: int,
     keys: _KeyCache,
     limit: int = 200,
-) -> List[str]:
-    values: List[str] = []
+) -> list[str]:
+    values: list[str] = []
     for row in sheet.rows:
         value = _get(row, index)
         if not is_blank(value):
@@ -151,7 +152,7 @@ def _jaccard(left: Sequence[str], right: Sequence[str]) -> float:
 
 
 def _dominant_kind(sheet: Sheet, index: int, keys: _KeyCache, sample: int = 200) -> str:
-    counts: Dict[str, int] = {}
+    counts: dict[str, int] = {}
     for row in sheet.rows[:sample]:
         value = _get(row, index)
         if is_blank(value):
@@ -160,7 +161,7 @@ def _dominant_kind(sheet: Sheet, index: int, keys: _KeyCache, sample: int = 200)
         counts[kind] = counts.get(kind, 0) + 1
     if not counts:
         return "blank"
-    return max(counts, key=counts.get)
+    return max(counts, key=lambda name: counts[name])
 
 
 def _multiset_overlap(left: Sequence[str], right: Sequence[str]) -> float:
@@ -177,7 +178,7 @@ def _multiset_overlap(left: Sequence[str], right: Sequence[str]) -> float:
     return common / total if total else 1.0
 
 
-def match_columns(base: Sheet, target: Sheet, opts: CellOpts = CellOpts()) -> ColumnMap:
+def match_columns(base: Sheet, target: Sheet, opts: CellOpts = DEFAULT_CELL_OPTS) -> ColumnMap:
     """Match base columns to target columns."""
     keys = _KeyCache(opts)
     result = ColumnMap()
@@ -189,7 +190,7 @@ def match_columns(base: Sheet, target: Sheet, opts: CellOpts = CellOpts()) -> Co
     exact_pairs: set = set()
 
     # Pass 1: identical normalised names.
-    buckets: Dict[str, List[int]] = {}
+    buckets: dict[str, list[int]] = {}
     for index, name in enumerate(names_target):
         buckets.setdefault(name, []).append(index)
     for index, name in enumerate(names_base):
@@ -203,8 +204,8 @@ def match_columns(base: Sheet, target: Sheet, opts: CellOpts = CellOpts()) -> Co
 
     # Pass 2: fuzzy rename detection. Target values are sampled once, not once
     # per candidate: the nested Sampling was the quadratic part here.
-    target_values: Dict[int, List[str]] = {}
-    candidates: List[Tuple[float, int, int, float, float]] = []
+    target_values: dict[int, list[str]] = {}
+    candidates: list[tuple[float, int, int, float, float]] = []
     for index in range(len(names_base)):
         if index in used_base:
             continue
@@ -246,7 +247,7 @@ def match_columns(base: Sheet, target: Sheet, opts: CellOpts = CellOpts()) -> Co
         target_wide = {index: _column_values(target, index, keys, limit=1000) for index in leftover_target}
         base_kinds = {index: _dominant_kind(base, index, keys) for index in leftover_base}
         target_kinds = {index: _dominant_kind(target, index, keys) for index in leftover_target}
-        value_pairs: List[Tuple[float, int, int]] = []
+        value_pairs: list[tuple[float, int, int]] = []
         for index in leftover_base:
             values_base = base_values[index]
             if len(values_base) < 2:
@@ -282,9 +283,9 @@ def match_columns(base: Sheet, target: Sheet, opts: CellOpts = CellOpts()) -> Co
 def align_rows(
     base: Sheet,
     target: Sheet,
-    column_pairs: Sequence[Tuple[int, int]],
-    key_pairs: Sequence[Tuple[int, int]] = (),
-    opts: CellOpts = CellOpts(),
+    column_pairs: Sequence[tuple[int, int]],
+    key_pairs: Sequence[tuple[int, int]] = (),
+    opts: CellOpts = DEFAULT_CELL_OPTS,
     min_similarity: float = 0.6,
 ) -> RowAlignment:
     """Pair base rows with target rows."""
@@ -310,8 +311,8 @@ def align_rows(
 def _align_by_key(
     base: Sheet,
     target: Sheet,
-    column_pairs: Sequence[Tuple[int, int]],
-    key_pairs: Sequence[Tuple[int, int]],
+    column_pairs: Sequence[tuple[int, int]],
+    key_pairs: Sequence[tuple[int, int]],
     keys: _KeyCache,
     alignment: RowAlignment,
     min_similarity: float,
@@ -322,9 +323,9 @@ def _align_by_key(
     # Queue per key rather than a list that is popped from the front: duplicate
     # keys are common in hand-maintained config tables and pop(0) is O(n) each,
     # which turned a 100k-row table with a bad key column into O(n^2).
-    groups: Dict[Tuple[Any, ...], List[int]] = {}
-    heads: Dict[Tuple[Any, ...], int] = {}
-    blank_base: List[int] = []
+    groups: dict[tuple[Any, ...], list[int]] = {}
+    heads: dict[tuple[Any, ...], int] = {}
+    blank_base: list[int] = []
     for index, row in enumerate(base.rows):
         key = _row_signature(row, old_key_indices, keys)
         if all(part[0] == "blank" for part in key):
@@ -333,10 +334,10 @@ def _align_by_key(
         groups.setdefault(key, []).append(index)
 
     counts_base = {key: len(rows) for key, rows in groups.items()}
-    counts_target: Dict[Tuple[Any, ...], int] = {}
-    displays: Dict[Tuple[Any, ...], str] = {}
+    counts_target: dict[tuple[Any, ...], int] = {}
+    displays: dict[tuple[Any, ...], str] = {}
 
-    blank_target: List[int] = []
+    blank_target: list[int] = []
     for index, row in enumerate(target.rows):
         key = _row_signature(row, new_key_indices, keys)
         if all(part[0] == "blank" for part in key):
@@ -376,7 +377,7 @@ def _display_key(row: Sequence[Any], indices: Sequence[int]) -> str:
     return " / ".join("" if is_blank(_get(row, i)) else str(_get(row, i)) for i in indices)
 
 
-def _row_signature(row: Sequence[Any], indices: Sequence[int], keys: _KeyCache) -> Tuple[Any, ...]:
+def _row_signature(row: Sequence[Any], indices: Sequence[int], keys: _KeyCache) -> tuple[Any, ...]:
     return tuple(keys.key(_get(row, index)) for index in indices)
 
 
@@ -395,13 +396,22 @@ class _RowScorer:
       threshold, never a plausible score.
     """
 
-    __slots__ = ("base", "target", "pairs", "keys", "old_indices", "new_indices", "_base_keys", "_target_keys")
+    __slots__ = (
+        "base",
+        "target",
+        "pairs",
+        "keys",
+        "old_indices",
+        "new_indices",
+        "_base_keys",
+        "_target_keys",
+    )
 
     def __init__(
         self,
         base: Sheet,
         target: Sheet,
-        column_pairs: Sequence[Tuple[int, int]],
+        column_pairs: Sequence[tuple[int, int]],
         keys: _KeyCache,
     ) -> None:
         self.base = base
@@ -410,12 +420,12 @@ class _RowScorer:
         self.keys = keys
         self.old_indices = [old for old, _ in column_pairs]
         self.new_indices = [new for _, new in column_pairs]
-        self._base_keys: Dict[int, Tuple[Any, ...]] = {}
-        self._target_keys: Dict[int, Tuple[Any, ...]] = {}
+        self._base_keys: dict[int, tuple[Any, ...]] = {}
+        self._target_keys: dict[int, tuple[Any, ...]] = {}
 
     def _keys_of(
-        self, sheet: Sheet, cache: Dict[int, Tuple[Any, ...]], row_index: int, indices: Sequence[int]
-    ) -> Tuple[Any, ...]:
+        self, sheet: Sheet, cache: dict[int, tuple[Any, ...]], row_index: int, indices: Sequence[int]
+    ) -> tuple[Any, ...]:
         cached = cache.get(row_index)
         if cached is not None:
             return cached
@@ -431,8 +441,8 @@ class _RowScorer:
         right_keys = self._keys_of(self.target, self._target_keys, new_row, self.new_indices)
         total = len(self.pairs)
         equal = 0
-        differing: List[Tuple[int, int]] = []
-        for position, (left, right) in enumerate(zip(left_keys, right_keys)):
+        differing: list[tuple[int, int]] = []
+        for position, (left, right) in enumerate(zip(left_keys, right_keys, strict=False)):
             if left == right:
                 equal += 1
             else:
@@ -456,7 +466,7 @@ def _match_rows(
     target: Sheet,
     base_indices: Iterable[int],
     target_indices: Iterable[int],
-    column_pairs: Sequence[Tuple[int, int]],
+    column_pairs: Sequence[tuple[int, int]],
     keys: _KeyCache,
     alignment: RowAlignment,
     min_similarity: float,
@@ -467,7 +477,7 @@ def _match_rows(
 
     # Step 1 - identical content. This is what makes a build that touched a few
     # thousand rows cheap: everything else pairs up in one pass.
-    pool: Dict[Tuple[Any, ...], List[Any]] = {}
+    pool: dict[tuple[Any, ...], list[Any]] = {}
     for index in base_indices:
         signature = _row_signature(base.rows[index], old_indices, keys)
         entry = pool.get(signature)
@@ -476,7 +486,7 @@ def _match_rows(
         else:
             entry[0].append(index)
 
-    leftover_target: List[int] = []
+    leftover_target: list[int] = []
     for index in target_indices:
         entry = pool.get(_row_signature(target.rows[index], new_indices, keys))
         if entry is None:
@@ -489,7 +499,7 @@ def _match_rows(
         else:
             leftover_target.append(index)
 
-    leftover_base: List[int] = [row for rows, head in pool.values() for row in rows[head:]]
+    leftover_base: list[int] = [row for rows, head in pool.values() for row in rows[head:]]
     if not leftover_base or not leftover_target:
         alignment.removed.extend(leftover_base)
         alignment.added.extend(leftover_target)
@@ -517,7 +527,7 @@ def _blocked_match(
     keys: _KeyCache,
     alignment: RowAlignment,
     min_similarity: float,
-) -> Tuple[List[int], List[int]]:
+) -> tuple[list[int], list[int]]:
     """Pair rows that share a value in at least one discriminative column.
 
     Columns are tried from most to least distinct. A column whose values are
@@ -526,14 +536,14 @@ def _blocked_match(
     informative and is skipped by ``_BUCKET_PAIR_CAP``.
     """
     base, target = scorer.base, scorer.target
-    remaining_base: Set[int] = set(base_indices)
-    remaining_target: Set[int] = set(target_indices)
+    remaining_base: set[int] = set(base_indices)
+    remaining_target: set[int] = set(target_indices)
     scored = 0
 
-    stats: List[Tuple[int, int, int]] = []
+    stats: list[tuple[int, int, int]] = []
     for old_index, new_index in scorer.pairs:
-        distinct = {keys.key(_get(base.rows[index], old_index)) for index in remaining_base}
-        stats.append((len(distinct), old_index, new_index))
+        distinct_count = len({keys.key(_get(base.rows[index], old_index)) for index in remaining_base})
+        stats.append((distinct_count, old_index, new_index))
     stats.sort(key=lambda item: (-item[0], item[1]))
 
     for distinct, old_index, new_index in stats:
@@ -542,10 +552,10 @@ def _blocked_match(
         if not remaining_base or not remaining_target:
             break
 
-        base_buckets: Dict[Any, List[int]] = {}
+        base_buckets: dict[Any, list[int]] = {}
         for index in sorted(remaining_base):
             base_buckets.setdefault(keys.key(_get(base.rows[index], old_index)), []).append(index)
-        target_buckets: Dict[Any, List[int]] = {}
+        target_buckets: dict[Any, list[int]] = {}
         for index in sorted(remaining_target):
             target_buckets.setdefault(keys.key(_get(target.rows[index], new_index)), []).append(index)
 
@@ -555,7 +565,7 @@ def _blocked_match(
                 continue
             if len(base_rows) * len(target_rows) > _BUCKET_PAIR_CAP:
                 continue
-            best: List[Tuple[float, int, int]] = []
+            best: list[tuple[float, int, int]] = []
             for old_row in base_rows:
                 for new_row in target_rows:
                     if old_row not in remaining_base or new_row not in remaining_target:
@@ -595,7 +605,7 @@ def _brute_force(
     remaining_target = list(target_indices)
     cells = len(remaining_base) * len(remaining_target) * len(scorer.pairs)
     if remaining_base and remaining_target and scorer.pairs and cells <= _BRUTE_CELL_BUDGET:
-        scored: List[Tuple[float, int, int]] = []
+        scored: list[tuple[float, int, int]] = []
         for old_index in remaining_base:
             for new_index in remaining_target:
                 score = scorer.score(old_index, new_index, min_similarity)

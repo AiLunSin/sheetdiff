@@ -42,7 +42,7 @@ git clone https://github.com/AiLunSin/sheetdiff && cd sheetdiff && pip install -
 python -m sheetdiff a.xlsx b.xlsx --key "Sheet1:ID"
 ```
 
-只依赖 `openpyxl`。支持 `.xlsx` / `.xlsm` / `.csv`。
+需要 Python 3.11+。只依赖 `openpyxl`。支持 `.xlsx` / `.xlsm` / `.csv`。
 
 > **不分发到 PyPI**，所以没有 `pip install sheetdiff`。理由与取舍写在
 > [docs/releasing.md](docs/releasing.md) §6。CI 里更推荐直接用下面的 Action，它装的是该 tag 的源码，不需要网络装包。

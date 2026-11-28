@@ -11,10 +11,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ubuntu-latest 已滚到 26.04，Python 3.9 在该镜像上没有可安装的构建；
-        # 固定 22.04 让 3.9–3.13 全都能装，避免镜像漂移把 CI 弄红。
+        # 固定 22.04 只为矩阵稳定（ubuntu-latest 滚动到新版本时不会突然换编译器/openssl）；
+        # 3.11+ 在各个镜像上都有官方构建，不再需要为老版本挑镜像。
         os: [ubuntu-22.04, windows-latest, macos-latest]
-        python-version: ["3.9", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,6 +24,29 @@ jobs:
         run: python -m pip install --upgrade pip && python -m pip install -e .
       - name: Unit tests
         run: python -m unittest discover -s tests -v
+
+  # 质量门禁放在单独作业里跑一次（不随矩阵 ×9 复制），失败信息也更集中。
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dev tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: ruff check
+        run: ruff check sheetdiff tests
+      - name: ruff format
+        run: ruff format --check sheetdiff tests
+      - name: mypy
+        run: mypy sheetdiff
+      - name: Coverage
+        run: |
+          coverage run -m unittest discover -s tests
+          coverage report
 
   end-to-end:
     runs-on: ubuntu-latest

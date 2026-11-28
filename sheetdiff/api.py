@@ -14,7 +14,7 @@ do, an embedding application can do without shelling out::
 
 from __future__ import annotations
 
-from typing import Dict, Iterable, List, Optional, Sequence
+from collections.abc import Iterable
 
 from .diff import DiffOptions, DiffResult, diff_books
 from .loader import load_book
@@ -25,7 +25,7 @@ def diff_files(
     base: str,
     target: str,
     *,
-    keys: Optional[Dict[str, List[str]]] = None,
+    keys: dict[str, list[str]] | None = None,
     ignore_columns: Iterable[str] = (),
     ignore_sheets: Iterable[str] = (),
     tolerance: float = 1e-9,
@@ -33,7 +33,7 @@ def diff_files(
     case_sensitive: bool = True,
     strict_types: bool = False,
     include_formulas: bool = True,
-    header_row: Optional[int] = None,
+    header_row: int | None = None,
     max_rows: int = 0,
 ) -> DiffResult:
     """Compare two spreadsheet files and return a :class:`DiffResult`.

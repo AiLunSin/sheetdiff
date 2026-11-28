@@ -1,0 +1,34 @@
+# 本地质量门禁。装一次：
+#   python -m pip install -e ".[dev]" pre-commit
+#   pre-commit install --install-hooks
+#
+# 提交时跑 ruff（含自动修）与 mypy；推之前再跑一遍完整单测（约 20 秒）。
+# CI 里同样跑这三样，所以这里失败等于 CI 会失败，不必等推送才发现。
+
+default_language_version:
+  python: python3
+
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    # 与 pyproject 的 [tool.ruff] 一致；升级时两边一起改
+    rev: v0.17.6
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy (sheetdiff)
+        entry: python -m mypy sheetdiff
+        language: system
+        pass_filenames: false
+        types: [python]
+
+      - id: unittest
+        name: unittest (full suite)
+        entry: python -m unittest discover -s tests
+        language: system
+        pass_filenames: false
+        stages: [pre-push]

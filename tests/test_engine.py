@@ -75,8 +75,17 @@ class BlockingTests(EngineTestCase):
 
     def _table(self, rows: int):
         header = ["ID", "名称", "类型", "品质", "描述", "售价"]
-        data = [[index + 1, "道具%05d" % (index + 1), ["消耗品", "装备", "材料"][index % 3],
-                 ["普通", "精良"][index % 2], "描述%d" % (index % 500), index % 900] for index in range(rows)]
+        data = [
+            [
+                index + 1,
+                f"道具{index + 1:05d}",
+                ["消耗品", "装备", "材料"][index % 3],
+                ["普通", "精良"][index % 2],
+                f"描述{index % 500}",
+                index % 900,
+            ]
+            for index in range(rows)
+        ]
         return header, data
 
     def _diff(self, base_rows, target_rows, key=None):
@@ -119,7 +128,7 @@ class BlockingTests(EngineTestCase):
         kept = data[:100]
         dropped = data[100:]
         fresh = [
-            [9000 + index, "新道具%05d" % index, "时装", "传说", "完全不同的描述文本%d" % index, 5000 + index]
+            [9000 + index, f"新道具{index:05d}", "时装", "传说", f"完全不同的描述文本{index}", 5000 + index]
             for index in range(100)
         ]
         sheet = self._diff([header] + kept + dropped, [header] + kept + fresh)
@@ -131,8 +140,11 @@ class BlockingTests(EngineTestCase):
     def test_fallback_is_bounded_on_two_unrelated_tables(self):
         """A 10^4 cross-product must degrade to add/remove, not spin."""
         header, data = self._table(300)
-        left = [[index, "左%d" % index, "类型字", "品质字", "左边描述%d" % index, index] for index in range(300)]
-        right = [[index, "右%d" % index, "另一种类型", "另一种品质", "右边描述%d" % index, index] for index in range(300)]
+        left = [[index, f"左{index}", "类型字", "品质字", f"左边描述{index}", index] for index in range(300)]
+        right = [
+            [index, f"右{index}", "另一种类型", "另一种品质", f"右边描述{index}", index]
+            for index in range(300)
+        ]
         started = time.perf_counter()
         sheet = self._diff([header] + left, [header] + right)
         elapsed = time.perf_counter() - started
@@ -171,7 +183,7 @@ class BlockingTests(EngineTestCase):
     def test_duplicate_keys_do_not_degrade_to_quadratic(self):
         """A key column that is the same value everywhere used to be O(n^2)."""
         header = ["ID", "名称"]
-        rows = [[1, "名%05d" % index] for index in range(8000)]
+        rows = [[1, f"名{index:05d}"] for index in range(8000)]
         base_book = make_book(self.path("a.xlsx"), [("T", [header] + rows)])
         target_book = make_book(self.path("b.xlsx"), [("T", [header] + rows)])
         started = time.perf_counter()
@@ -263,7 +275,7 @@ class LoaderTests(EngineTestCase):
 
     def test_csv_encoding_variants_keep_the_header_clean(self):
         for encoding in ("utf-8-sig", "utf-8", "gb18030"):
-            path = self.path("enc-%s.csv" % encoding)
+            path = self.path(f"enc-{encoding}.csv")
             with open(path, "w", encoding=encoding, newline="") as handle:
                 handle.write("ID,名称\r\n1,药水\r\n")
             loaded = load_book(path).sheets[0]
@@ -293,13 +305,6 @@ class LoaderTests(EngineTestCase):
         workbook.save(path)
         loaded = load_book(path).sheets[0]
         self.assertEqual(loaded.rows[0][1], dt.datetime(2026, 5, 1, 12, 30, 0))
-
-    def test_corrupt_xlsx_becomes_a_load_error(self):
-        broken = self.path("broken.xlsx")
-        with open(broken, "wb") as handle:
-            handle.write(b"not a zip at all")
-        with self.assertRaises(LoadError):
-            load_book(broken)
 
     def test_corrupt_xlsx_becomes_a_load_error(self):
         broken = self.path("broken.xlsx")

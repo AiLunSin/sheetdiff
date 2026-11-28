@@ -26,7 +26,8 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from typing import Any, Dict, List, Optional, Sequence, Set
+from collections.abc import Sequence
+from typing import Any
 
 from ._version import __version__
 from .batch import BatchError, BatchPlan, plan_batch, report_filename
@@ -47,11 +48,11 @@ from .report import render_console, write_html, write_json, write_markdown, writ
 _BATCH_PATTERN = "*"
 
 #: Warnings already printed, so a batch of 20 files does not repeat them 20 times.
-_WARNED: Set[str] = set()
+_WARNED: set[str] = set()
 
 
-def _parse_keys(specs: Sequence[str]) -> Dict[str, List[str]]:
-    keys: Dict[str, List[str]] = {}
+def _parse_keys(specs: Sequence[str]) -> dict[str, list[str]]:
+    keys: dict[str, list[str]] = {}
     for spec in specs:
         text = spec.strip()
         if not text:
@@ -108,9 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="SHEET",
         help="忽略的工作表",
     )
-    parser.add_argument(
-        "--tolerance", type=float, default=argparse.SUPPRESS, help="数字比较容差，默认 1e-9"
-    )
+    parser.add_argument("--tolerance", type=float, default=argparse.SUPPRESS, help="数字比较容差，默认 1e-9")
     parser.add_argument(
         "--case-sensitive",
         action="store_true",
@@ -121,7 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--strict-types",
         action="store_true",
         default=argparse.SUPPRESS,
-        help="文本 \"1\" 与数字 1 视为不同",
+        help='文本 "1" 与数字 1 视为不同',
     )
     parser.add_argument(
         "--min-similarity",
@@ -164,7 +163,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -193,13 +192,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 # --------------------------------------------------------------------------- #
 
 
-def _explicit_options(args: argparse.Namespace) -> Dict[str, Any]:
+def _explicit_options(args: argparse.Namespace) -> dict[str, Any]:
     """What the user actually typed, keyed like :class:`DiffOptions` fields.
 
     ``argparse.SUPPRESS`` defaults make this exact: no guessing "did the value
     differ from the default".
     """
-    values: Dict[str, Any] = {}
+    values: dict[str, Any] = {}
     if hasattr(args, "key"):
         values["keys"] = _parse_keys(args.key)
     if hasattr(args, "ignore_column"):
@@ -234,7 +233,7 @@ def _cli_base_options() -> DiffOptions:
 
 
 def _build_options(
-    config: Optional[Config], sheet_names: Sequence[str], explicit: Dict[str, Any]
+    config: Config | None, sheet_names: Sequence[str], explicit: dict[str, Any]
 ) -> DiffOptions:
     """defaults → ``[[sheet]]`` → explicit flags, in that order."""
     options = _cli_base_options()
@@ -246,16 +245,12 @@ def _build_options(
             options = merge_options(config, WILDCARD_SHEET, options)
             _apply_sheet_keys(options, config)
             _warn_ignored_sheet_scalars(config, sheet_names)
-        _warn_sheet_names(
-            [entry["name"] for entry in config.sheets], sheet_names, "配置里的 [[sheet]]"
-        )
+        _warn_sheet_names([entry["name"] for entry in config.sheets], sheet_names, "配置里的 [[sheet]]")
     _apply_explicit(options, explicit)
 
     typed_keys = explicit.get("keys") or {}
     if typed_keys:
-        _warn_sheet_names(
-            [name for name in typed_keys if name != WILDCARD_SHEET], sheet_names, "--key"
-        )
+        _warn_sheet_names([name for name in typed_keys if name != WILDCARD_SHEET], sheet_names, "--key")
     return options
 
 
@@ -268,7 +263,7 @@ def _apply_sheet_keys(options: DiffOptions, config: Config) -> None:
         options.keys[name] = list(entry["key"])
 
 
-def _apply_explicit(options: DiffOptions, explicit: Dict[str, Any]) -> None:
+def _apply_explicit(options: DiffOptions, explicit: dict[str, Any]) -> None:
     cell = options.cell
     if any(key in explicit for key in ("tolerance", "case_sensitive", "strict_types")):
         options.cell = CellOpts(
@@ -289,7 +284,7 @@ def _apply_explicit(options: DiffOptions, explicit: Dict[str, Any]) -> None:
         _apply_explicit_keys(options, explicit["keys"])
 
 
-def _apply_explicit_keys(options: DiffOptions, keys: Dict[str, List[str]]) -> None:
+def _apply_explicit_keys(options: DiffOptions, keys: dict[str, list[str]]) -> None:
     if not keys:
         return
     if WILDCARD_SHEET in keys:
@@ -332,8 +327,7 @@ def _warn_sheet_names(names: Sequence[str], sheet_names: Sequence[str], origin: 
             continue
         _warn_once(
             f"unknown-sheet:{origin}:{name}",
-            f"{origin} {name!r} 在这份文件里找不到"
-            f"（可用: {', '.join(sheet_names) or '空'}），该条主键不生效",
+            f"{origin} {name!r} 在这份文件里找不到（可用: {', '.join(sheet_names) or '空'}），该条主键不生效",
         )
 
 
@@ -366,8 +360,11 @@ def _warn_ignored_sheet_scalars(config: Config, sheet_names: Sequence[str]) -> N
 
 
 def _compare(
-    base_path: str, target_path: str, args: argparse.Namespace, config: Optional[Config],
-    explicit: Dict[str, Any],
+    base_path: str,
+    target_path: str,
+    args: argparse.Namespace,
+    config: Config | None,
+    explicit: dict[str, Any],
 ) -> DiffResult:
     try:
         base = load_book(base_path, header_row=args.header_row, max_rows=args.max_rows)
@@ -377,21 +374,19 @@ def _compare(
     except Exception as exc:  # noqa: BLE001 - 第三方解析器的异常类型不可枚举
         # openpyxl 对损坏的 .xlsx 抛 BadZipFile，zipfile 直接漏到调用方。CLI 的边界
         # 应该给出「读不了这个文件」而不是一段 traceback，否则批量模式会整批中止。
-        raise LoadError(
-            f"读取失败: {base_path} / {target_path}: {type(exc).__name__}: {exc}"
-        ) from exc
+        raise LoadError(f"读取失败: {base_path} / {target_path}: {type(exc).__name__}: {exc}") from exc
     options = _build_options(config, target.sheet_names, explicit)
     return diff_books(base, target, options)
 
 
 def _write_reports(
     result: DiffResult,
-    html: Optional[str],
-    json_path: Optional[str],
-    xlsx: Optional[str],
-    md: Optional[str] = None,
-) -> List[str]:
-    written: List[str] = []
+    html: str | None,
+    json_path: str | None,
+    xlsx: str | None,
+    md: str | None = None,
+) -> list[str]:
+    written: list[str] = []
     if html:
         written.append(write_html(result, html))
     if json_path:
@@ -407,8 +402,8 @@ def _run_single(
     base_path: str,
     target_path: str,
     args: argparse.Namespace,
-    config: Optional[Config],
-    explicit: Dict[str, Any],
+    config: Config | None,
+    explicit: dict[str, Any],
     fail_on: str,
     color: bool,
 ) -> int:
@@ -431,8 +426,8 @@ def _run_single(
 
 def _run_batch(
     args: argparse.Namespace,
-    config: Optional[Config],
-    explicit: Dict[str, Any],
+    config: Config | None,
+    explicit: dict[str, Any],
     fail_on: str,
     color: bool,
 ) -> int:
@@ -505,7 +500,7 @@ def _run_batch(
     return 1 if failing_pairs else 0
 
 
-def _batch_output_dir(raw: Optional[str], option: str) -> Optional[str]:
+def _batch_output_dir(raw: str | None, option: str) -> str | None:
     if raw is None:
         return None
     if raw.endswith(("/", "\\")) or os.path.isdir(raw) or not os.path.splitext(raw)[1]:
@@ -513,7 +508,7 @@ def _batch_output_dir(raw: Optional[str], option: str) -> Optional[str]:
     raise BatchError(f"批量模式下 {option} 需要输出目录（例如 {option} out）而不是文件: {raw!r}")
 
 
-def _batch_report(directory: Optional[str], index: int, source: str, suffix: str) -> Optional[str]:
+def _batch_report(directory: str | None, index: int, source: str, suffix: str) -> str | None:
     if not directory:
         return None
     return os.path.join(directory, report_filename(index, source, suffix))

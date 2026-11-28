@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 from .align import ColumnMap, align_rows, match_columns
 from .normalize import CellOpts, compare_cells, kind_of, normalize_name
@@ -37,7 +38,7 @@ def jsonable(value: Any) -> Any:
     return str(value)
 
 
-def _row_dict(sheet: Sheet, index: int) -> Dict[str, Any]:
+def _row_dict(sheet: Sheet, index: int) -> dict[str, Any]:
     row = sheet.rows[index]
     return {
         column: jsonable(row[position] if position < len(row) else None)
@@ -53,7 +54,7 @@ class CellDiff:
     after: Any
     kind: str = "value"  # value | type | formula
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "row": self.row_key,
             "column": self.column,
@@ -67,17 +68,17 @@ class CellDiff:
 class SheetDiff:
     name: str
     status: str = "unchanged"  # unchanged | modified | added | removed
-    columns_added: List[str] = field(default_factory=list)
-    columns_removed: List[str] = field(default_factory=list)
-    columns_renamed: List[Tuple[str, str]] = field(default_factory=list)
+    columns_added: list[str] = field(default_factory=list)
+    columns_removed: list[str] = field(default_factory=list)
+    columns_renamed: list[tuple[str, str]] = field(default_factory=list)
     columns_moved: bool = False
-    rows_added: List[Dict[str, Any]] = field(default_factory=list)
-    rows_removed: List[Dict[str, Any]] = field(default_factory=list)
+    rows_added: list[dict[str, Any]] = field(default_factory=list)
+    rows_removed: list[dict[str, Any]] = field(default_factory=list)
     rows_modified: int = 0
     rows_reordered: bool = False
-    cells: List[CellDiff] = field(default_factory=list)
-    duplicate_keys: List[Tuple[str, int, int]] = field(default_factory=list)
-    type_drifts: List[Tuple[str, str, str]] = field(default_factory=list)
+    cells: list[CellDiff] = field(default_factory=list)
+    duplicate_keys: list[tuple[str, int, int]] = field(default_factory=list)
+    type_drifts: list[tuple[str, str, str]] = field(default_factory=list)
     row_count_before: int = 0
     row_count_after: int = 0
 
@@ -94,7 +95,7 @@ class SheetDiff:
             or self.duplicate_keys
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "status": self.status,
@@ -117,9 +118,9 @@ class SheetDiff:
 
 @dataclass
 class DiffOptions:
-    keys: Dict[str, List[str]] = field(default_factory=dict)
-    ignore_columns: List[str] = field(default_factory=list)
-    ignore_sheets: List[str] = field(default_factory=list)
+    keys: dict[str, list[str]] = field(default_factory=dict)
+    ignore_columns: list[str] = field(default_factory=list)
+    ignore_sheets: list[str] = field(default_factory=list)
     cell: CellOpts = field(default_factory=CellOpts)
     min_similarity: float = 0.6
     include_formulas: bool = True
@@ -129,7 +130,7 @@ class DiffOptions:
 class DiffResult:
     base_path: str
     target_path: str
-    sheets: List[SheetDiff] = field(default_factory=list)
+    sheets: list[SheetDiff] = field(default_factory=list)
     generated_at: dt.datetime = field(default_factory=lambda: dt.datetime.now().astimezone())
     tolerance: float = 1e-9
 
@@ -141,7 +142,7 @@ class DiffResult:
     def structural(self) -> bool:
         return any(sheet.structural for sheet in self.sheets)
 
-    def summary(self) -> Dict[str, int]:
+    def summary(self) -> dict[str, int]:
         return {
             "sheets": len(self.sheets),
             "sheets_changed": sum(1 for s in self.sheets if s.status != "unchanged"),
@@ -156,7 +157,7 @@ class DiffResult:
             "duplicate_keys": sum(len(s.duplicate_keys) for s in self.sheets),
         }
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "schema_version": 1,
             "generator": "sheetdiff",
@@ -170,11 +171,9 @@ class DiffResult:
         }
 
 
-def diff_books(base: Book, target: Book, options: Optional[DiffOptions] = None) -> DiffResult:
+def diff_books(base: Book, target: Book, options: DiffOptions | None = None) -> DiffResult:
     options = options or DiffOptions()
-    result = DiffResult(
-        base_path=base.path, target_path=target.path, tolerance=options.cell.tolerance
-    )
+    result = DiffResult(base_path=base.path, target_path=target.path, tolerance=options.cell.tolerance)
 
     ignored_sheets = {normalize_name(name) for name in options.ignore_sheets}
 
@@ -192,7 +191,7 @@ def diff_books(base: Book, target: Book, options: Optional[DiffOptions] = None) 
                 tolerance=options.cell.tolerance,
             )
 
-    ordered_names: List[str] = []
+    ordered_names: list[str] = []
     for name in base.sheet_names + target.sheet_names:
         if name not in ordered_names:
             ordered_names.append(name)
@@ -200,14 +199,16 @@ def diff_books(base: Book, target: Book, options: Optional[DiffOptions] = None) 
     for name in ordered_names:
         if normalize_name(name) in ignored_sheets:
             continue
-        base_sheet = base.sheet(name)
-        target_sheet = target.sheet(name)
-        if base_sheet is not None and target_sheet is not None:
-            result.sheets.append(diff_sheets(base_sheet, target_sheet, options))
-        elif target_sheet is not None:
-            result.sheets.append(_single_sheet(target_sheet, "added"))
-        else:
-            result.sheets.append(_single_sheet(base_sheet, "removed"))
+        # 名字来自 sheet_names，至少一侧存在；用独立变量名，免得和上面
+        # 「两边都只有一张表」分支里的 Sheet 绑定混成一谈。
+        base_hit = base.sheet(name)
+        target_hit = target.sheet(name)
+        if base_hit is not None and target_hit is not None:
+            result.sheets.append(diff_sheets(base_hit, target_hit, options))
+        elif target_hit is not None:
+            result.sheets.append(_single_sheet(target_hit, "added"))
+        elif base_hit is not None:
+            result.sheets.append(_single_sheet(base_hit, "removed"))
     return result
 
 
@@ -225,7 +226,7 @@ def _single_sheet(sheet: Sheet, status: str) -> SheetDiff:
     return diff
 
 
-def _find_column(columns: Sequence[str], name: str) -> Optional[int]:
+def _find_column(columns: Sequence[str], name: str) -> int | None:
     for index, column in enumerate(columns):
         if column == name:
             return index
@@ -236,9 +237,11 @@ def _find_column(columns: Sequence[str], name: str) -> Optional[int]:
     return None
 
 
-def _resolve_keys(base: Sheet, target: Sheet, mapping: ColumnMap, options: DiffOptions) -> List[Tuple[int, int]]:
+def _resolve_keys(
+    base: Sheet, target: Sheet, mapping: ColumnMap, options: DiffOptions
+) -> list[tuple[int, int]]:
     requested = options.keys.get(target.name) or options.keys.get("*") or []
-    key_pairs: List[Tuple[int, int]] = []
+    key_pairs: list[tuple[int, int]] = []
     for name in requested:
         new_index = _find_column(target.columns, name)
         if new_index is None:
@@ -264,12 +267,8 @@ def diff_sheets(base: Sheet, target: Sheet, options: DiffOptions) -> SheetDiff:
     def ignored_name(column: str) -> bool:
         return normalize_name(column) in ignored
 
-    diff.columns_removed = [
-        base.columns[i] for i in mapping.removed if not ignored_name(base.columns[i])
-    ]
-    diff.columns_added = [
-        target.columns[i] for i in mapping.added if not ignored_name(target.columns[i])
-    ]
+    diff.columns_removed = [base.columns[i] for i in mapping.removed if not ignored_name(base.columns[i])]
+    diff.columns_added = [target.columns[i] for i in mapping.added if not ignored_name(target.columns[i])]
     diff.columns_renamed = [
         (base.columns[old], target.columns[new])
         for old, new in mapping.renamed

@@ -60,7 +60,8 @@ class Config:
 class ConfigError(ValueError): ...
 ```
 
-> 注意：项目要求兼容 Python 3.9，**不要用 `str | None` 这类 3.10+ 语法**，用 `Optional[...]` / `Union[...]`。
+> 注意：0.4 起 `requires-python` 是 **3.11**，所以注解用 PEP 585/604（`list[int]`、`str | None`）。
+> 本节签名里的 `Optional[...]` / `List[...]` 是同一类型的旧写法，语义等价。
 
 `merge_options` 的语义：`defaults` → 命中的 `[[sheet]]` 覆盖 → 显式 CLI 参数覆盖（CLI 优先级最高）。优先级实现放在 WS-P3（CLI 层），`merge_options` 只负责前两层。
 

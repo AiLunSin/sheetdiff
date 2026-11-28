@@ -87,9 +87,7 @@ class ConfigCliTests(CliTestCase):
 
     def test_explicit_flag_beats_config(self):
         config = self.config('fail_on = "none"\n')
-        code, _, _ = self.run_cli(
-            [self.base, self.target, "--config", config, "--fail-on", "any", "--quiet"]
-        )
+        code, _, _ = self.run_cli([self.base, self.target, "--config", config, "--fail-on", "any", "--quiet"])
         self.assertEqual(code, 1)
 
     def test_config_key_is_used(self):
@@ -97,9 +95,7 @@ class ConfigCliTests(CliTestCase):
         target = self.book("k2.xlsx", [("道具表", [["ID", "名称"], [2, "丙"], [1, "甲"]])])
         config = self.config('[[sheet]]\nname = "道具表"\nkey = ["ID"]\n')
         report = self.path("out.json")
-        code, _, _ = self.run_cli(
-            [base, target, "--config", config, "--json", report, "--quiet"]
-        )
+        code, _, _ = self.run_cli([base, target, "--config", config, "--json", report, "--quiet"])
         self.assertEqual(code, 1)
         payload = self.read_json(report)
         sheet = payload["sheets"][0]
@@ -134,8 +130,17 @@ class ConfigCliTests(CliTestCase):
         report = self.path("cli-wins.json")
         self.run_cli(
             [
-                base, target, "--config", config, "--key", "道具表:ID",
-                "--ignore-column", "备注", "--json", report, "--quiet",
+                base,
+                target,
+                "--config",
+                config,
+                "--key",
+                "道具表:ID",
+                "--ignore-column",
+                "备注",
+                "--json",
+                report,
+                "--quiet",
             ]
         )
         self.assertEqual(
@@ -149,9 +154,7 @@ class ConfigCliTests(CliTestCase):
         self.assertIn("未知键", err)
 
     def test_missing_config_exits_2(self):
-        code, _, err = self.run_cli(
-            [self.base, self.target, "--config", self.path("nope.toml"), "--quiet"]
-        )
+        code, _, err = self.run_cli([self.base, self.target, "--config", self.path("nope.toml"), "--quiet"])
         self.assertEqual(code, 2)
         self.assertIn("配置文件不存在", err)
 
@@ -186,8 +189,17 @@ class ConfigCliTests(CliTestCase):
         report = self.path("scalar.json")
         code, _, err = self.run_cli(
             [
-                base, target, "--config", config, "--json", report, "--quiet",
-                "--key", "道具表:ID", "--key", "关卡表:ID",
+                base,
+                target,
+                "--config",
+                config,
+                "--json",
+                report,
+                "--quiet",
+                "--key",
+                "道具表:ID",
+                "--key",
+                "关卡表:ID",
             ]
         )
         self.assertEqual(code, 1)
@@ -240,9 +252,7 @@ class MarkdownCliTests(CliTestCase):
 
     def test_md_writes_a_report_and_keeps_the_exit_code(self):
         report_md = self.path("out", "diff.md")
-        code, out, _ = self.run_cli(
-            [self.base, self.target, "--key", "道具表:ID", "--md", report_md]
-        )
+        code, out, _ = self.run_cli([self.base, self.target, "--key", "道具表:ID", "--md", report_md])
         self.assertEqual(code, 1)
         self.assertTrue(os.path.exists(report_md))
         text = self.read(report_md)
@@ -280,9 +290,7 @@ class MarkdownCliTests(CliTestCase):
         make_book(os.path.join(target_dir, "levels.xlsx"), [("关卡表", [["ID"], [1]])])
         md_dir = self.path("out", "md")
 
-        code, _, _ = self.run_cli(
-            ["--each", base_dir, target_dir, "--md", md_dir, "--quiet"]
-        )
+        code, _, _ = self.run_cli(["--each", base_dir, target_dir, "--md", md_dir, "--quiet"])
         self.assertEqual(code, 1)
         self.assertEqual(sorted(os.listdir(md_dir)), ["01-items.md", "02-levels.md"])
         self.assertIn("检测到差异", self.read(os.path.join(md_dir, "01-items.md")))
@@ -295,9 +303,7 @@ class MarkdownCliTests(CliTestCase):
         os.makedirs(target_dir)
         make_book(os.path.join(base_dir, "items.xlsx"), [("道具表", [["ID"], [1]])])
         make_book(os.path.join(target_dir, "items.xlsx"), [("道具表", [["ID"], [2]])])
-        code, _, err = self.run_cli(
-            ["--each", base_dir, target_dir, "--md", self.path("diff.md"), "--quiet"]
-        )
+        code, _, err = self.run_cli(["--each", base_dir, target_dir, "--md", self.path("diff.md"), "--quiet"])
         self.assertEqual(code, 2)
         self.assertIn("需要输出目录", err)
 
@@ -318,9 +324,7 @@ class BatchUnitTests(CliTestCase):
             handle.write("not a table")
 
         plan = plan_batch(v1, v2, pattern="*")
-        self.assertEqual(
-            [os.path.basename(pair[0]) for pair in plan.pairs], ["items.xlsx"]
-        )
+        self.assertEqual([os.path.basename(pair[0]) for pair in plan.pairs], ["items.xlsx"])
         self.assertEqual([os.path.basename(path) for path in plan.unpaired_base], ["only-base.xlsx"])
         self.assertEqual([os.path.basename(path) for path in plan.unpaired_target], ["only-target.csv"])
         self.assertEqual([os.path.basename(path) for path in plan.unreadable], ["legacy.xls"])
@@ -400,9 +404,7 @@ class BatchCliTests(CliTestCase):
         html_dir = self.path("out", "html")
         code, out, _ = self.run_cli(["--each", v1, v2, "--html", html_dir, "--fail-on", "any"])
         self.assertEqual(code, 1)
-        self.assertEqual(
-            sorted(os.listdir(html_dir)), ["01-items.html", "02-levels.html"]
-        )
+        self.assertEqual(sorted(os.listdir(html_dir)), ["01-items.html", "02-levels.html"])
         self.assertIn("[1/2] items.xlsx", out)
         self.assertIn("有变更", out)
         self.assertIn("无变更", out)
@@ -412,9 +414,7 @@ class BatchCliTests(CliTestCase):
         v1, v2 = self.make_dirs()
         json_dir = self.path("out", "json")
         xlsx_dir = self.path("out", "xlsx")
-        code, _, _ = self.run_cli(
-            ["--each", v1, v2, "--json", json_dir, "--xlsx", xlsx_dir, "--quiet"]
-        )
+        code, _, _ = self.run_cli(["--each", v1, v2, "--json", json_dir, "--xlsx", xlsx_dir, "--quiet"])
         self.assertEqual(code, 1)
         self.assertEqual(sorted(os.listdir(json_dir)), ["01-items.json", "02-levels.json"])
         self.assertEqual(sorted(os.listdir(xlsx_dir)), ["01-items.xlsx", "02-levels.xlsx"])

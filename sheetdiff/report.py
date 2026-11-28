@@ -25,8 +25,9 @@ from __future__ import annotations
 import html
 import json
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 from ._version import __version__
 from .diff import KIND_LABELS, DiffResult, SheetDiff, jsonable
@@ -175,7 +176,7 @@ class _HtmlLimits:
     rows_per_sheet: int = _HTML_ROW_LIMIT
     rows_total: int = _HTML_ROWS_TOTAL
 
-    def scaled(self, factor: float) -> "_HtmlLimits":
+    def scaled(self, factor: float) -> _HtmlLimits:
         factor = min(1.0, max(0.02, factor))
         return _HtmlLimits(
             cells_per_sheet=max(40, int(self.cells_per_sheet * factor)),
@@ -208,11 +209,10 @@ class _Budget:
         return allowance
 
 
-def render_html(result: DiffResult, title: Optional[str] = None) -> str:
+def render_html(result: DiffResult, title: str | None = None) -> str:
     """Render a self-contained HTML report, shrinking it if it grows too large."""
     limits = _HtmlLimits()
     content = _render_html(result, title, limits)
-    capped = False
     # Two attempts is enough: the first scale-down is proportional to the
     # overshoot, and per-cell text is already capped at 120 characters.
     for _ in range(2):
@@ -220,23 +220,25 @@ def render_html(result: DiffResult, title: Optional[str] = None) -> str:
         if size <= _HTML_SIZE_CAP:
             break
         limits = limits.scaled(_HTML_SIZE_CAP / size)
-        capped = True
         content = _render_html(result, title, limits, capped=True)
     return content
 
 
-def _render_html(
-    result: DiffResult, title: Optional[str], limits: _HtmlLimits, capped: bool = False
-) -> str:
+def _render_html(result: DiffResult, title: str | None, limits: _HtmlLimits, capped: bool = False) -> str:
     summary = result.summary()
     heading = title or os.path.basename(result.target_path) or "差异报告"
 
     cards = "".join(
         [
             _card("工作表", f"{summary['sheets_changed']}<small> / {summary['sheets']} 有变更</small>"),
-            _card("行", f"+{summary['rows_added']} <small>-{summary['rows_removed']} ~{summary['rows_modified']}</small>"),
+            _card(
+                "行",
+                f"+{summary['rows_added']} <small>-{summary['rows_removed']} ~{summary['rows_modified']}</small>",
+            ),
             _card("单元格", str(summary["cells_changed"])),
-            _card("结构", f"{summary['columns_added']}<small> 增列 / {summary['columns_removed']} 删列</small>"),
+            _card(
+                "结构", f"{summary['columns_added']}<small> 增列 / {summary['columns_removed']} 删列</small>"
+            ),
             _card("类型漂移", str(summary["type_drifts"])),
             _card("主键异常", str(summary["duplicate_keys"])),
         ]
@@ -254,9 +256,7 @@ def _render_html(
     if not cells_total:
         budget_note = "无单元格变更"
     elif budget.cells_shown < cells_total:
-        budget_note = (
-            f"单元格变更渲染 {budget.cells_shown:,} / {cells_total:,} 条 · 完整清单见 JSON / XLSX"
-        )
+        budget_note = f"单元格变更渲染 {budget.cells_shown:,} / {cells_total:,} 条 · 完整清单见 JSON / XLSX"
     else:
         budget_note = f"单元格变更全部渲染（{budget.cells_shown:,} 条）"
     if capped:
@@ -294,13 +294,15 @@ def _render_html(
 
 
 def _card(label: str, value_html: str) -> str:
-    return f'<div class="card"><div class="label">{_esc(label)}</div><div class="value">{value_html}</div></div>'
+    return (
+        f'<div class="card"><div class="label">{_esc(label)}</div><div class="value">{value_html}</div></div>'
+    )
 
 
 def _render_sheet(sheet: SheetDiff, budget: _Budget) -> str:
     cells_html, cells_shown, cells_total = _render_cells(sheet, budget)
 
-    chips: List[str] = []
+    chips: list[str] = []
     for name in sheet.columns_added:
         chips.append(f'<span class="chip add">+ 列 {_esc(name)}</span>')
     for name in sheet.columns_removed:
@@ -334,11 +336,11 @@ def _render_sheet(sheet: SheetDiff, budget: _Budget) -> str:
 
     metrics = (
         f'<div class="metrics">'
-        f'<span>行 <b>{sheet.row_count_before}</b> → <b>{sheet.row_count_after}</b></span>'
-        f'<span>+{len(sheet.rows_added)} 行</span>'
-        f'<span>-{len(sheet.rows_removed)} 行</span>'
-        f'<span>~{sheet.rows_modified} 行</span>'
-        f'</div>'
+        f"<span>行 <b>{sheet.row_count_before}</b> → <b>{sheet.row_count_after}</b></span>"
+        f"<span>+{len(sheet.rows_added)} 行</span>"
+        f"<span>-{len(sheet.rows_removed)} 行</span>"
+        f"<span>~{sheet.rows_modified} 行</span>"
+        f"</div>"
     )
 
     return f"""
@@ -349,11 +351,11 @@ def _render_sheet(sheet: SheetDiff, budget: _Budget) -> str:
       {pill}
       {metrics}
     </header>
-    <div class="body">{''.join(blocks)}</div>
+    <div class="body">{"".join(blocks)}</div>
   </article>"""
 
 
-def _render_cells(sheet: SheetDiff, budget: _Budget) -> Tuple[str, int, int]:
+def _render_cells(sheet: SheetDiff, budget: _Budget) -> tuple[str, int, int]:
     """Return ``(html, shown, total)`` for one sheet's cell-changes block."""
     total = len(sheet.cells)
     if not total:
@@ -411,7 +413,7 @@ def _render_cells(sheet: SheetDiff, budget: _Budget) -> Tuple[str, int, int]:
     return f"{banner}{heading}{table}", len(shown), total
 
 
-def _render_rows(title: str, rows: Sequence[Dict[str, Any]], budget: _Budget) -> str:
+def _render_rows(title: str, rows: Sequence[dict[str, Any]], budget: _Budget) -> str:
     if not rows:
         return ""
     allowance = budget.take_rows(len(rows))
@@ -422,7 +424,7 @@ def _render_rows(title: str, rows: Sequence[Dict[str, Any]], budget: _Budget) ->
         )
 
     shown = rows[:allowance]
-    columns: List[str] = []
+    columns: list[str] = []
     for row in rows[:50]:
         for key in row:
             if key not in columns:
@@ -434,17 +436,14 @@ def _render_rows(title: str, rows: Sequence[Dict[str, Any]], budget: _Budget) ->
         body += f"<tr data-row>{cells}</tr>"
     note = ""
     if len(rows) > allowance:
-        note = (
-            f'<div class="note">仅显示前 {len(shown)} 行（共 {len(rows)} 行），'
-            "其余未截入本页。</div>"
-        )
+        note = f'<div class="note">仅显示前 {len(shown)} 行（共 {len(rows)} 行），其余未截入本页。</div>'
     return (
         f"<details><summary>{_esc(title)} · {len(rows)} 行</summary>"
         f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>{note}</details>"
     )
 
 
-def write_html(result: DiffResult, path: str, title: Optional[str] = None) -> str:
+def write_html(result: DiffResult, path: str, title: str | None = None) -> str:
     content = render_html(result, title)
     directory = os.path.dirname(os.path.abspath(path))
     if directory:
@@ -484,11 +483,11 @@ def _md_code(value: Any, limit: int = 60) -> str:
     return text if "`" in text else f"`{text}`"
 
 
-def _md_structure(result: DiffResult) -> List[str]:
+def _md_structure(result: DiffResult) -> list[str]:
     """``- sheet · change`` bullets, capped per sheet so a rename storm stays readable."""
-    lines: List[str] = []
+    lines: list[str] = []
     for sheet in result.sheets:
-        entries: List[str] = []
+        entries: list[str] = []
         for name in sheet.columns_added:
             entries.append(f"新增列 {_md_code(name)}")
         for name in sheet.columns_removed:
@@ -527,7 +526,7 @@ def render_markdown(result: DiffResult, cell_limit: int = _MD_CELL_LIMIT) -> str
     """
     summary = result.summary()
     cell_limit = max(0, cell_limit)
-    lines: List[str] = [
+    lines: list[str] = [
         "## sheetdiff · 差异报告",
         "",
         f"`{_md_value(result.base_path, 160)}` → `{_md_value(result.target_path, 160)}`",
@@ -622,7 +621,7 @@ def _md_footer(result: DiffResult) -> str:
     )
 
 
-def write_markdown(result: DiffResult, path: Optional[str] = None) -> str:
+def write_markdown(result: DiffResult, path: str | None = None) -> str:
     """Write a Markdown report; with ``path=None`` return the text and write nothing."""
     content = render_markdown(result)
     if path is None:
@@ -672,7 +671,9 @@ def write_xlsx(result: DiffResult, path: str) -> str:
 
     overview = workbook.active
     overview.title = "概览"
-    overview.append(["工作表", "状态", "行数(前)", "行数(后)", "+行", "-行", "~行", "+列", "-列", "单元格变更"])
+    overview.append(
+        ["工作表", "状态", "行数(前)", "行数(后)", "+行", "-行", "~行", "+列", "-列", "单元格变更"]
+    )
     for cell in overview[1]:
         cell.font = header_font
         cell.fill = header_fill
@@ -705,7 +706,7 @@ def write_xlsx(result: DiffResult, path: str) -> str:
         row[3].fill = del_fill
         row[4].fill = add_fill
 
-    added_columns: List[str] = []
+    added_columns: list[str] = []
     for sheet in result.sheets:
         for row in sheet.rows_added:
             for key in row:
@@ -720,7 +721,7 @@ def write_xlsx(result: DiffResult, path: str) -> str:
         added_sheet = sheet_with(["工作表"] + added_columns, normalized, "新增行")
         added_sheet.sheet_properties.tabColor = "0F7B3F"
 
-    removed_columns: List[str] = []
+    removed_columns: list[str] = []
     for sheet in result.sheets:
         for row in sheet.rows_removed:
             for key in row:
@@ -735,21 +736,25 @@ def write_xlsx(result: DiffResult, path: str) -> str:
         removed_sheet = sheet_with(["工作表"] + removed_columns, normalized, "删除行")
         removed_sheet.sheet_properties.tabColor = "B42318"
 
-    structure = [
-        [sheet.name, "新增列", name] for sheet in result.sheets for name in sheet.columns_added
-    ] + [
-        [sheet.name, "删除列", name] for sheet in result.sheets for name in sheet.columns_removed
-    ] + [
-        [sheet.name, "列改名", f"{old} → {new}"] for sheet in result.sheets for old, new in sheet.columns_renamed
-    ] + [
-        [sheet.name, "类型漂移", f"{column}: {before} → {after}"]
-        for sheet in result.sheets
-        for column, before, after in sheet.type_drifts
-    ] + [
-        [sheet.name, "主键重复", f"{key} ({left}/{right})"]
-        for sheet in result.sheets
-        for key, left, right in sheet.duplicate_keys
-    ]
+    structure = (
+        [[sheet.name, "新增列", name] for sheet in result.sheets for name in sheet.columns_added]
+        + [[sheet.name, "删除列", name] for sheet in result.sheets for name in sheet.columns_removed]
+        + [
+            [sheet.name, "列改名", f"{old} → {new}"]
+            for sheet in result.sheets
+            for old, new in sheet.columns_renamed
+        ]
+        + [
+            [sheet.name, "类型漂移", f"{column}: {before} → {after}"]
+            for sheet in result.sheets
+            for column, before, after in sheet.type_drifts
+        ]
+        + [
+            [sheet.name, "主键重复", f"{key} ({left}/{right})"]
+            for sheet in result.sheets
+            for key, left, right in sheet.duplicate_keys
+        ]
+    )
     if structure:
         sheet_with(["工作表", "类型", "详情"], structure, "结构变更")
 
@@ -765,8 +770,11 @@ def render_console(result: DiffResult, color: bool = True) -> str:
         return f"\x1b[{code}m{text}\x1b[0m" if color else text
 
     summary = result.summary()
-    lines: List[str] = []
-    lines.append(paint("sheetdiff", "1") + f"  {os.path.basename(result.base_path)} → {os.path.basename(result.target_path)}")
+    lines: list[str] = []
+    lines.append(
+        paint("sheetdiff", "1")
+        + f"  {os.path.basename(result.base_path)} → {os.path.basename(result.target_path)}"
+    )
     lines.append("─" * 66)
 
     for sheet in result.sheets:

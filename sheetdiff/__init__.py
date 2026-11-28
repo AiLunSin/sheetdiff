@@ -9,12 +9,12 @@ Public API::
 """
 
 from ._version import __version__
-from .types import Book, Sheet
-from .normalize import CellOpts
-from .loader import LoadError, load_book
-from .diff import DiffError, DiffOptions, DiffResult, SheetDiff, diff_books
-from .config import Config, ConfigError, load_config, merge_options
 from .api import diff_files
+from .config import Config, ConfigError, load_config, merge_options
+from .diff import DiffError, DiffOptions, DiffResult, SheetDiff, diff_books
+from .loader import LoadError, load_book
+from .normalize import CellOpts
+from .types import Book, Sheet
 
 __all__ = [
     "Book",

@@ -123,8 +123,14 @@ class AlignmentTests(DiffTestCase):
         self.assertEqual(sheet.cells, [])
 
     def test_fuzzy_pairing_when_a_cell_in_the_first_column_changes(self):
-        rows_a = [["ID", "名称", "类型", "品质", "描述"], [1, "红色药水", "消耗品", "普通", "恢复 100 点生命值"]]
-        rows_b = [["ID", "名称", "类型", "品质", "描述"], [2, "红色药水", "消耗品", "普通", "恢复 120 点生命值"]]
+        rows_a = [
+            ["ID", "名称", "类型", "品质", "描述"],
+            [1, "红色药水", "消耗品", "普通", "恢复 100 点生命值"],
+        ]
+        rows_b = [
+            ["ID", "名称", "类型", "品质", "描述"],
+            [2, "红色药水", "消耗品", "普通", "恢复 120 点生命值"],
+        ]
         result = self.run_diff(rows_a, rows_b)
         sheet = result.sheets[0]
         self.assertEqual(sheet.rows_added, [])
@@ -194,9 +200,7 @@ class OutputTests(DiffTestCase):
 
         self.assertEqual(main([base, target, "--key", "道具表:ID", "--quiet"]), 1)
         self.assertEqual(main([base, base, "--key", "道具表:ID", "--quiet"]), 0)
-        self.assertEqual(
-            main([base, target, "--key", "道具表:ID", "--quiet", "--fail-on", "structural"]), 0
-        )
+        self.assertEqual(main([base, target, "--key", "道具表:ID", "--quiet", "--fail-on", "structural"]), 0)
         self.assertEqual(main([base, target, "--key", "道具表:ID", "--quiet", "--fail-on", "none"]), 0)
 
     def test_cli_writes_all_report_formats(self):
