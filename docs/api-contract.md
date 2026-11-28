@@ -44,10 +44,10 @@ def load_book(path: str, header_row: Optional[int] = None, max_rows: int = 0,
 
 **新增参数只能加在末尾且必须有默认值。** 不允许重命名、不允许改为位置参数。
 
-### 1.2 待实现（由对应工作流提供，签名已冻结）
+### 1.2 0.3.0 已实现（WS-S2 提供，签名冻结）
 
 ```python
-# WS-S2 提供 → sheetdiff/config.py，并从 sheetdiff 包导出 ConfigError
+# sheetdiff/config.py，并由 sheetdiff 包导出 ConfigError
 def load_config(path: Union[str, "os.PathLike[str]"]) -> Config: ...
 def merge_options(config: Config, sheet_name: str,
                   base: Optional[DiffOptions] = None) -> DiffOptions: ...
@@ -124,19 +124,22 @@ class ConfigError(ValueError): ...
 
 退出码：`0` 无差异 · `1` 按 `--fail-on` 判定有差异 · `2` 用法/读取/写报告错误。
 
-### 3.2 预留（仅 WS-P3 可实现）
+### 3.2 0.3.0 已实现（原预留项）
 
 | 参数 | 语义 |
 | --- | --- |
 | `--config PATH` | 读取 `.sheetdiff.toml`，CLI 显式参数优先 |
-| `--md PATH` | 输出 Markdown 报告 |
-| `--each DIR` | 目录批量：该目录下同名文件逐个比对 |
+| `--md PATH` | 输出 Markdown 报告；与 `--html/--json/--xlsx` 同构：单对模式写文件，`--each` 模式按 `01-items.md` 编号写目录 |
+| `--each BASE_DIR TARGET_DIR` | 目录批量：两侧同名文件逐个比对 |
 
-未实现的参数不得出现在 `--help` 里。
+`--each` 由预留的单参数 `--each DIR` 改为两个目录：配对天然需要两侧，单参数无法表达。已在 0.3.0 定稿。
+`--html/--json/--xlsx/--md` 在 `--each` 下一律按输出目录解释，传文件路径报错（退出码 `2`）。
+
+以上参数全部出现在 `--help` 里；新增参数必须先改本节再实现。
 
 ---
 
-## 4. 配置文件 `.sheetdiff.toml`（草案，WS-P2 实现）
+## 4. 配置文件 `.sheetdiff.toml`（0.3.0 已实现）
 
 ```toml
 # 顶层标量 = 所有工作表的默认值

@@ -49,7 +49,7 @@ sheetdiff base.xlsx target.xlsx \
   --key "Items:ID" \
   --key "Levels:ID" \
   --ignore-column 更新时间 \
-  --html diff.html --json diff.json --xlsx diff.xlsx \
+  --html diff.html --json diff.json --xlsx diff.xlsx --md diff.md \
   --fail-on structural
 ```
 
@@ -66,8 +66,8 @@ sheetdiff base.xlsx target.xlsx \
 | `--max-rows N` | Read at most N data rows per sheet (0 = unlimited) |
 | `--no-formulas` | Do not compare formula text |
 | `--config PATH` | Read `.sheetdiff.toml`; explicit flags win over the file |
-| `--each BASE_DIR TARGET_DIR` | Pair same-named files in two directories; `--html/--json/--xlsx` then mean output directories |
-| `--html/--json/--xlsx PATH` | Write a report |
+| `--each BASE_DIR TARGET_DIR` | Pair same-named files in two directories; `--html/--json/--xlsx/--md` then mean output directories |
+| `--html/--json/--xlsx/--md PATH` | Write a report; Markdown is the PR-comment shape |
 | `--fail-on any\|structural\|none` | Which differences produce a non-zero exit |
 | `--quiet` | No terminal summary |
 
@@ -187,7 +187,7 @@ sheetdiff/
   loader.py     .xlsx / .csv -> Book/Sheet
   align.py      column matching + row alignment
   diff.py       orchestration, result model, JSON serialization
-  report.py     HTML / JSON / XLSX rendering (+ Markdown, not yet wired to the CLI)
+  report.py     HTML / JSON / XLSX / Markdown rendering
   config.py     .sheetdiff.toml parsing and option layering
   batch.py      directory pairing for --each
   api.py        diff_files() convenience entry point
