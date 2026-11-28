@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Docs
+
+- **README 中英双版按同一骨架重排**：徽章行（CI / Release / Python / License）→ 一句话定位 →
+  终端实拍 → 目录 → 为什么需要它 → 安装 → 快速开始 → 判定规则 → 参数 → 输出 → 批量与配置 →
+  作为库 → CI 门禁 → 性能 → 同类项目 → 项目结构 → 已知边界 → 文档导航 → 开发 → 许可证。
+  两个文件章节顺序一一对应，方便中英对照。
+- 新增「输出」对照表与「性能」实测表（数据取自 `bench/results.csv`，10 万行一对文件 44.4 s / 245 MB）。
+- 六个 `docs/` 文档统一在 H1 下加一行导航（`← 返回 README` + 相关文档），代码块补齐语言标注
+  （`console` / `text` / `bash` / `toml` / `yaml` / `python`）。
+- 修掉过期表述：`usage.md` 的「参数与版本以 `sheetdiff 0.2.0` 为准」、`releasing.md` §2.2
+  的示例版本（0.3.0 → 0.5.0，并说明版本号只有 `_version.py` 一处）。
+
 ### Changed
 
 - GitHub Actions 全部升到 Node 24 运行时：`checkout@v7` / `setup-python@v7` /

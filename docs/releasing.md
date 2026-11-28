@@ -1,5 +1,7 @@
 # 发布与分发
 
+[← 返回 README](../README.md) · 相关：[usage.md](usage.md) · [strategy.md](strategy.md)
+
 > 这份文档写给**维护者**：怎么发一个版本、发出去的东西从哪拿、以及 Action 上架
 > GitHub Marketplace 之前必须满足什么。
 >
@@ -11,7 +13,7 @@
 
 ## 0. 发布链路长什么样
 
-```
+```text
 git tag -a v0.4.0 -m "v0.4.0"  &&  git push origin v0.4.0
         │
         ▼
@@ -68,7 +70,7 @@ grep -rn "AiLunSin" --include="*.toml" --include="*.md" .
 ### 2.1 版本号只有一处
 
 **唯一来源是 `sheetdiff/_version.py`。** `pyproject.toml` 用 `dynamic = ["version"]` 从这里读，
-不会出现「pyproject 写 0.3.0、`sheetdiff --version` 还是 0.2.0」的漂移。
+不会出现「pyproject 写 0.4.0、`sheetdiff --version` 还是 0.3.0」的漂移。
 
 版本号仍然重要：`@v0.4.0` 这种引用方式靠 tag 定位，而 `verify` 会强制 tag 与 `_version.py`
 严格一致。
@@ -78,42 +80,42 @@ grep -rn "AiLunSin" --include="*.toml" --include="*.md" .
 Windows 上可以用脚本一次做完「改版本 → 校验 → 提交 → 打 tag → 推送」：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.3.0 -DryRun   # 先演练
-powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.3.0
+powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.5.0 -DryRun   # 先演练
+powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.5.0
 ```
 
 `-DryRun` 跑完全套校验后会把版本号还原，不提交不打 tag。脚本要求 `CHANGELOG.md`
-已写好 `## 0.3.0` 小节，否则直接中止——它不替你编发布说明。
+已写好 `## 0.5.0` 小节，否则直接中止——它不替你编发布说明。
 
 手工等价步骤：
 
 ```bash
-# 1. 改版本（两处：代码 + 变更日志）
-#    sheetdiff/_version.py:  __version__ = "0.3.0"
-#    CHANGELOG.md:           加一节 0.3.0
+# 1. 改版本（一处：单一来源）
+#    sheetdiff/_version.py:  __version__ = "0.5.0"
+#    CHANGELOG.md:           加一节 0.5.0（release.ps1 会检查它在不在）
 
 # 2. 本地先跑一遍，别把红的东西推上去
 python -m unittest discover -s tests -v
-powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -Tag v0.4.0
+powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -Tag v0.5.0
 
 # 3. 提交并打 tag（annotated tag，release notes 会用到它的注释）
 git add -A
-git commit -m "chore: release v0.4.0"
-git tag -a v0.4.0 -m "v0.4.0"
+git commit -m "chore: release v0.5.0"
+git tag -a v0.5.0 -m "v0.5.0"
 git push origin main --follow-tags
 
 # 4. 去 Actions 看 release 工作流：verify 通过后，Release 页会自动建好
 
 # 5. 验收（不用等索引同步，装完就能跑）
-pip install "git+https://github.com/AiLunSin/sheetdiff@v0.4.0"
-sheetdiff --version                      # sheetdiff 0.3.0
+pip install "git+https://github.com/AiLunSin/sheetdiff@v0.5.0"
+sheetdiff --version                      # sheetdiff 0.5.0
 ```
 
 ### 2.3 tag 与版本不一致会直接失败
 
 `verify` 的第一步就把 `_version.py` 的版本号和 tag 比对，不一致立刻退出：
 
-```
+```text
 ::error::tag 'v0.4.0' says '0.4.0' but sheetdiff/_version.py says '0.3.0'.
 ```
 

@@ -1,5 +1,7 @@
 # 设计说明
 
+[← 返回 README](../README.md) · 相关：[usage.md](usage.md) · [api-contract.md](api-contract.md)
+
 这份文档解释 `sheetdiff` 的判定是怎么做出来的：为什么这样切、每段用什么信号、阈值多少、代价是什么。目标读者是想改这些规则、或者要判断「它在我这份数据上会不会误判」的人。
 
 接口层面的冻结约定见 [api-contract.md](api-contract.md)，参数与用法见 [usage.md](usage.md)。本文所有阈值都对应代码里的常量，改阈值要同时改测试。
@@ -27,7 +29,7 @@
 
 ## 2. 流水线
 
-```
+```text
 .xlsx / .csv
      │  loader.py        读成矩形表：列名 + List[List[值]]，空白行裁掉，ragged 行补齐
      ▼
@@ -154,7 +156,7 @@ ColumnMap(pairs=[(旧下标, 新下标)], added=[新下标], removed=[旧下标]
 
 先把列名过一遍 `normalize_name()`：NFKC → 去掉 `_ - · . 空白` → 去尾空格 → `casefold()`。所以：
 
-```
+```text
 "Item_ID"  "item id"  "item-id"  "ＩＴＥＭ＿ＩＤ"   →   全是 "itemid"
 ```
 
@@ -171,7 +173,7 @@ ColumnMap(pairs=[(旧下标, 新下标)], added=[新下标], removed=[旧下标]
 
 接受条件（或关系）：
 
-```
+```text
 name_score >= 0.86                                  # 名字几乎一样，容忍值改了很多
 或  name_score >= 0.55  且  value_score >= 0.75      # 名字有点像，值高度重合
 ```
@@ -186,7 +188,7 @@ name_score >= 0.86                                  # 名字几乎一样，容�
 
 条件（三条全满足）：
 
-```
+```text
 1. 两侧各有 >= 2 个非空值（样本上限 1000）
 2. 主类型相同（各取前 200 个非空值的众数 kind）
 3. 多重集重合度 >= 0.94
@@ -215,7 +217,7 @@ overlap = common / max(Σ count_left, Σ count_right)
 
 ### 6.1 有主键（推荐）
 
-```
+```text
 base 行  ──按主键签名分组──▶  {key: [行下标...]}
 target 行 ──逐行查组──▶ 命中则 pop(0) 配对，未命中记「新增」
 base 组里剩下的 ──▶ 「删除」
@@ -248,7 +250,7 @@ _BUCKET_PAIR_CAP = 64        # 单个值的桶对超过 64，说明这个值没�
 
 **② 桶内打分。** 桶内两两打分，按分数降序贪心配对：
 
-```
+```text
 score(行i, 行j) = 平均 over 每个已配对列:
                     1.0                            若 cell_key 相等
                     0.5 * SequenceMatcher(str, str) 否则
@@ -272,7 +274,7 @@ _BRUTE_CELL_BUDGET = 60_000    # len(base) * len(target) * 列数 的上限
 
 只有同时满足以下条件才置 `rows_reordered = True`：
 
-```
+```text
 无新增行 且 无删除行 且 配对行数 == base 行数 == target 行数
 且 按 target 顺序排列后，base 下标序列不是递增的
 ```
@@ -285,7 +287,7 @@ _BRUTE_CELL_BUDGET = 60_000    # len(base) * len(target) * 列数 的上限
 
 单个工作表的 `structural` 由这八项任一非空决定（`diff.SheetDiff.structural`）：
 
-```
+```text
 columns_added / columns_removed / columns_renamed / columns_moved
 rows_added / rows_removed / type_drifts / duplicate_keys
 ```

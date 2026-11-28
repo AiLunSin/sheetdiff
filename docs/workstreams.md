@@ -1,5 +1,7 @@
 # 并行工作流划分
 
+[← 返回 README](../README.md) · 相关：[api-contract.md](api-contract.md) · [design.md](design.md)
+
 > 目标：5 个会话同时开发不互相覆盖，1 个会话收口。
 > 硬规则只有一条：**一个文件同时只有一个人能改。** 所以先冻结接口（见 [api-contract.md](api-contract.md)），再按文件切任务。
 
@@ -67,7 +69,7 @@ S1–S5、W2、W3 全部完成，已发布 **0.4.0**（tag `v0.4.0`，Release �
 
 ## 3. 执行顺序
 
-```
+```text
 Wave 0  基线锁定（5 分钟，阻塞）
    │
    ├────────┬────────┬────────┬────────┐
@@ -103,7 +105,7 @@ git tag v0.2.0
 
 ### S1 · 引擎内核
 
-```
+```text
 【项目】C:\Users\11403\Desktop\xiangmu\xun 是一个 Python 包 sheetdiff：
 按主键对齐比较两个 Excel/CSV，把差异分成「值/类型/结构」三类，输出 HTML/JSON/XLSX。
 只依赖 openpyxl，兼容 Python 3.9+。测试：python -m unittest discover -s tests（17 个，必须保持全绿）。
@@ -139,7 +141,7 @@ git tag v0.2.0
 
 ### S2 · 命令行与配置
 
-```
+```text
 【项目】C:\Users\11403\Desktop\xiangmu\xun 是一个 Python 包 sheetdiff：
 按主键对齐比较两个 Excel/CSV，输出 HTML/JSON/XLSX，退出码 0/1/2 可做 CI 门禁。
 只依赖 openpyxl，兼容 Python 3.9+。测试：python -m unittest discover -s tests（17 个，必须保持全绿）。
@@ -178,7 +180,7 @@ git tag v0.2.0
 
 ### S3 · 报告层
 
-```
+```text
 【项目】C:\Users\11403\Desktop\xiangmu\xun 是一个 Python 包 sheetdiff：
 按主键对齐比较两个 Excel/CSV，输出报告。报告层只接受 DiffResult，不了解 CLI。
 
@@ -212,7 +214,7 @@ git tag v0.2.0
 
 ### S4 · 分发
 
-```
+```text
 【项目】C:\Users\11403\Desktop\xiangmu\xun 是一个 Python 包 sheetdiff（Apache-2.0），
 按主键对齐比较两个 Excel/CSV。目标是发布到 PyPI 并提供 GitHub Action。
 
@@ -245,7 +247,7 @@ git tag v0.2.0
 
 ### S5 · 文档
 
-```
+```text
 【项目】C:\Users\11403\Desktop\xiangmu\xun 是一个 Python 包 sheetdiff（Apache-2.0）：
 按主键对齐比较两个 Excel/CSV，行序变化和列改名都不算变更，输出 HTML/JSON/XLSX，
 退出码 0/1/2 可做 CI 门禁。已有中文 README.md（只读，内容准确，不要重写）。

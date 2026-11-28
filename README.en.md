@@ -1,16 +1,14 @@
 # sheetdiff
 
-**Diff two spreadsheets by primary key.** Reordered rows, renamed columns, and numbers that were retyped as text are not data changes.
+**Structural diff for spreadsheets, aligned by primary key.** Reordered rows, renamed columns, and numbers retyped as text are not data changes.
 
-`sheetdiff` is a CLI, a Python library, and a GitHub Action. It answers one question — *what actually changed between these two versions of a table* — and answers it in a form a reviewer can read and a pipeline can gate on.
+[![CI](https://github.com/AiLunSin/sheetdiff/actions/workflows/ci.yml/badge.svg)](https://github.com/AiLunSin/sheetdiff/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/AiLunSin/sheetdiff?display_name=tag&sort=semver)](https://github.com/AiLunSin/sheetdiff/releases)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://github.com/AiLunSin/sheetdiff/blob/main/pyproject.toml)
+[![License](https://img.shields.io/github/license/AiLunSin/sheetdiff)](LICENSE)
 
-```bash
-sheetdiff v1.xlsx v2.xlsx --key "Items:ID" --html diff.html --fail-on structural
-```
-
-Real output from the bundled demo (`examples/items_v1.xlsx` → `examples/items_v2.xlsx`):
-
-```
+```console
+$ sheetdiff v1.xlsx v2.xlsx --key "Items:ID" --html diff.html --fail-on structural
 sheetdiff  items_v1.xlsx → items_v2.xlsx
 ──────────────────────────────────────────────────────────────────
 [有变更] 道具配置  行 +3 / -2 / ~14   列 +1 / -1 / ~1   单元格 14
@@ -20,14 +18,20 @@ sheetdiff  items_v1.xlsx → items_v2.xlsx
 合计: 2/2 个工作表有变更 · 单元格 16 · 行 +4/-2/~16
 ```
 
-> Console and HTML labels are Chinese as of 0.2.0. Exit codes, JSON keys and the CLI flags are language-neutral, so scripts can depend on them.
+One engine, three shapes: a CLI, a Python library, and a GitHub Action. Exit codes `0/1/2` make it usable as a CI gate without parsing anything.
 
-## What it is for
+> Console and HTML labels are Chinese as of 0.2.0. Exit codes, JSON keys and CLI flags are language-neutral, so scripts can depend on them.
+
+**Contents** · [Why](#why) · [Install](#install) · [Quickstart](#quickstart) · [Rules](#how-a-cell-is-judged) · [Flags](#flags) · [Reports](#reports) · [Batch & config](#batch-runs-and-project-defaults) · [As a library](#as-a-library) · [CI gate](#as-a-ci-gate) · [Performance](#performance) · [Similar projects](#relationship-to-similar-projects) · [Limits](#known-limits) · [Docs](#docs)
+
+---
+
+## Why
 
 **This compares tables, not spreadsheet files.** Between two commits of the same `.xlsx`, three different things usually happen, and lumping them together is why spreadsheet diffs are unreadable:
 
-1. **Data changed.** A price was edited, an item was added, a row was deleted. This is a business change and must be reviewed.
-2. **Shape changed.** Someone sorted by name, renamed `Price` to `Unit Cost`, stored `100` as `"100"`, or pasted text that carried full-width characters. None of this is a business change, but any tool that compares by row/column position reports a wall of red.
+1. **Data changed.** A price was edited, an item was added, a row was deleted. A business change, and it must be reviewed.
+2. **Shape changed.** Someone sorted by name, renamed `Price` to `Unit Cost`, stored `100` as `"100"`, or pasted text that carried full-width characters. Not a business change — but any tool that compares by row/column position reports a wall of red.
 3. **Structure changed.** A column was dropped, a required column was added, a primary key became duplicated. These usually need to block a merge rather than be reviewed after the fact.
 
 `sheetdiff` judges the three separately and lets you choose which class is allowed to fail the build.
@@ -35,30 +39,49 @@ sheetdiff  items_v1.xlsx → items_v2.xlsx
 ## Install
 
 ```bash
-# as a library, or for the CLI
+# pinned install (this project is not on PyPI, so there is no `pip install sheetdiff`)
 pip install "git+https://github.com/AiLunSin/sheetdiff@v0.4.0"
 
-# when you want to change the code
+# or work from a checkout
 git clone https://github.com/AiLunSin/sheetdiff && cd sheetdiff && pip install -e .
-
-python -m sheetdiff a.xlsx b.xlsx --key "Sheet1:ID"
 ```
 
-Requires Python 3.11+. The only runtime dependency is `openpyxl`. Input: `.xlsx`, `.xlsm`, `.csv` (also `.tsv` / `.txt`, delimiter sniffed).
+Requires **Python 3.11+**. The only runtime dependency is `openpyxl`. Input: `.xlsx`, `.xlsm`, `.csv` (`.tsv` / `.txt` with delimiter sniffing).
 
-> **Not published to PyPI**, so there is no `pip install sheetdiff`. The reasoning is in
-> [docs/releasing.md](docs/releasing.md) §6. In CI you are better off with the Action below — it installs the code at that tag and needs no package index.
+> Why no PyPI: see [docs/releasing.md](docs/releasing.md) §6. In CI prefer the [Action](#as-a-ci-gate) — it installs the code at that tag and needs no package index.
 
-## Usage
+## Quickstart
 
 ```bash
-sheetdiff base.xlsx target.xlsx \
-  --key "Items:ID" \
-  --key "Levels:ID" \
-  --ignore-column 更新时间 \
-  --html diff.html --json diff.json --xlsx diff.xlsx --md diff.md \
+# 1. run the bundled demo (there are differences, so exit code is 1)
+python -m sheetdiff examples/items_v1.xlsx examples/items_v2.xlsx \
+  --key "道具配置:ID" --key "关卡配置:ID"
+
+# 2. write all four report formats at once
+python -m sheetdiff examples/items_v1.xlsx examples/items_v2.xlsx \
+  --key "道具配置:ID" --key "关卡配置:ID" \
+  --html out/report.html --json out/report.json \
+  --xlsx out/report.xlsx --md out/report.md \
   --fail-on structural
 ```
+
+Exit codes: `0` no difference · `1` differences · `2` usage or read error.
+
+## How a cell is judged
+
+| Situation | Verdict |
+| --- | --- |
+| Rows reordered | Not reported (aligned by key) |
+| Column renamed, data untouched | Reported as a rename, 0 cell differences |
+| Full-width `１２３`, trailing spaces, non-breaking spaces | Not reported (NFKC + whitespace folding) |
+| `100` ↔ `"100"` | Reported as type drift, not as a value change |
+| Numeric difference ≤ `--tolerance` | Not reported |
+| Formula changed, result unchanged | Reported as a formula change (`--no-formulas` turns it off) |
+| Duplicate primary key | Flagged separately, counts as structural |
+
+Column renames are detected by **value-multiset overlap** (≥94%, same dominant storage kind), not by header similarity alone. That is why `售价` → `价格` is found even though the headers share no characters, while two unrelated boolean columns that both contain only 是/否 are not paired by accident.
+
+## Flags
 
 | Flag | Meaning |
 | --- | --- |
@@ -72,42 +95,52 @@ sheetdiff base.xlsx target.xlsx \
 | `--header-row N` | 1-based header row; default is the first non-empty row |
 | `--max-rows N` | Read at most N data rows per sheet (0 = unlimited) |
 | `--no-formulas` | Do not compare formula text |
-| `--config PATH` | Read `.sheetdiff.toml`; explicit flags win over the file |
-| `--each BASE_DIR TARGET_DIR` | Pair same-named files in two directories; `--html/--json/--xlsx/--md` then mean output directories |
 | `--html/--json/--xlsx/--md PATH` | Write a report; Markdown is the PR-comment shape |
 | `--fail-on any\|structural\|none` | Which differences produce a non-zero exit |
+| `--config PATH` | Read `.sheetdiff.toml`; explicit flags win over the file |
+| `--each BASE_DIR TARGET_DIR` | Pair same-named files in two directories; the report flags then mean output directories |
 | `--quiet` | No terminal summary |
 
-Exit codes: `0` no difference · `1` difference (per `--fail-on`) · `2` usage, read, config or report-writing error.
+Full flag reference, report fields and CI recipes: [docs/usage.md](docs/usage.md).
 
-Full flag reference, report formats, CI recipes and the FAQ live in [docs/usage.md](docs/usage.md).
+## Reports
 
-### Project defaults and batch runs
+| Format | Read by | Completeness |
+| --- | --- | --- |
+| Terminal summary | you, right now | one line per sheet plus structural highlights |
+| HTML | reviewers, archives | self-contained single file (inline CSS/JS), auto-collapses when large |
+| JSON | scripts | complete, carries `schema_version` |
+| XLSX | business reviewers | five sheets: overview / cell changes / rows added / rows removed / structural |
+| Markdown | PR comments, issues | truncated: 50 cells and 20 structural entries per sheet, with totals in the note |
 
-Eight flags repeated on every invocation is how a CI config drifts out of sync with the repo, so the settings can also live in a file:
+All four file outputs can be requested at once. A write failure (unwritable directory, full disk) is an error, exit code `2`.
+
+## Batch runs and project defaults
+
+Diff a whole directory and keep the rules in a file:
+
+```bash
+sheetdiff --each config/v1 config/v2 --config .sheetdiff.toml \
+  --html out/html --md out/md --fail-on structural
+```
+
+`--each` pairs by file name and numbers the reports (`01-items.html`) so a batch cannot overwrite itself. A file with no counterpart is listed and fails the run with exit code `2` — never silently skipped.
 
 ```toml
-# .sheetdiff.toml
+# .sheetdiff.toml — top-level scalars are the default for every sheet
 fail_on = "structural"
-ignore_columns = ["更新时间"]
+ignore_columns = ["更新时间", "导出人"]
 
 [[sheet]]
 name = "Items"
 key = ["ID"]
 ```
 
-```bash
-sheetdiff base.xlsx target.xlsx --config .sheetdiff.toml
-
-# or a whole directory: items.xlsx <-> items.xlsx, reports become 01-items.html
-sheetdiff --each config/base/ config/pr/ --config .sheetdiff.toml --html out/
-```
-
-Priority is explicit flags > `[[sheet]]` > top-level scalars > built-in defaults. Unknown keys are errors with a spelling suggestion, not silent no-ops — a typo in a gate is invisible until a bad table gets through. A file with no counterpart in a batch run is reported and fails the run rather than being skipped.
+Priority is explicit flags > `[[sheet]]` > top-level scalars > built-in defaults. Unknown keys are errors with a spelling suggestion, not silent no-ops — a typo in a gate is invisible until a bad table gets through.
 
 ## As a library
 
-The CLI is a thin shell over the engine; embedding it avoids shelling out:
+The CLI is a thin shell over the engine:
 
 ```python
 from sheetdiff import diff_files
@@ -122,12 +155,12 @@ for sheet in result.sheets:
         print(sheet.name, cell.row_key, cell.column, cell.before, "->", cell.after)
 ```
 
-`result.to_dict()` is the stable structure (it carries `schema_version`) — safe to store or feed downstream. Column matching, row alignment and value comparison are separately importable if you need to reuse a piece: see [docs/design.md](docs/design.md).
+`result.to_dict()` is the stable structure (it carries `schema_version`) — safe to store or feed downstream. `match_columns` / `align_rows` / `diff_sheets` are separately importable if you need one piece: see [docs/design.md](docs/design.md).
 
 ## As a CI gate
 
 ```yaml
-- uses: AiLunSin/sheetdiff@main
+- uses: AiLunSin/sheetdiff@v0.4.0
   with:
     base: config/base.xlsx
     target: config/pr.xlsx
@@ -148,21 +181,19 @@ Or call the CLI directly:
       --html config-diff.html --fail-on structural
 ```
 
-`--fail-on structural` only blocks on column add/remove/rename/reorder, row add/remove, type drift and duplicate keys. Plain value edits are reported in the HTML/JSON report but do not fail the job.
+`--fail-on structural` only blocks on column add/remove/rename, row add/remove, type drift and duplicate keys. Plain value edits are reported but do not fail the job.
 
-## How a cell is judged
+## Performance
 
-| Situation | Verdict |
-| --- | --- |
-| Rows reordered | Not reported (aligned by key) |
-| Column renamed, data untouched | Reported as a rename, 0 cell differences |
-| Full-width `１２３`, trailing spaces, non-breaking spaces | Not reported (NFKC + whitespace folding) |
-| `100` ↔ `"100"` | Reported as type drift, not as a value change |
-| Numeric difference ≤ `--tolerance` | Not reported |
-| Formula changed, result unchanged | Reported as a formula change (`--no-formulas` turns it off) |
-| Duplicate primary key | Flagged separately, counts as structural |
+`bench/run.py` generates 10k / 50k / 100k rows × 30 columns and exercises both alignment paths. Measured on a local SSD (`bench/results.csv`):
 
-Column renames are detected by **value-multiset overlap** (≥94%, same dominant storage kind), not by header similarity alone. That is why `售价` → `价格` is found even though the headers share no characters, while two unrelated boolean columns that both contain only 是/否 are not paired up by accident.
+| Size | `.xlsx` per pair | Peak RSS | `.csv` per pair |
+| --- | --- | --- | --- |
+| 10k rows | 4.8 s | 26 MB | — |
+| 50k rows | 23.3 s | 123 MB | — |
+| 100k rows | 44.4 s (load 39.0 / diff 5.4) | 245 MB | 9.8 s |
+
+Loading dominates; comparison itself is linear — `O(n)` with a key, and without one it goes "exact signature → single-column bucketing → in-bucket scoring → residual under a cost budget", correctly pairing 29908/30000 rows on a 100k-row table with 30% of rows edited. Memory is about **34 B/cell** (~97 MB for a 3M-cell file, single side), with no pandas dependency.
 
 ## Relationship to similar projects
 
@@ -188,7 +219,7 @@ If you only need to eyeball two files occasionally, a desktop GUI will serve you
 
 ## Layout
 
-```
+```text
 sheetdiff/
   normalize.py  value normalization and comparison rules (NFKC, tolerance, types)
   loader.py     .xlsx / .csv -> Book/Sheet
@@ -199,27 +230,42 @@ sheetdiff/
   batch.py      directory pairing for --each
   api.py        diff_files() convenience entry point
   cli.py        command line and exit codes
+bench/          10k / 50k / 100k-row benchmarks and recorded results
 action.yml      GitHub Action wrapper
 ```
 
 ## Known limits
 
 - A sheet is read as "one header row + a rectangular data block"; merged cells take the top-left value.
-- Without a key, if the unpaired rows on both sides form more than 400,000 candidate pairs, fuzzy pairing is skipped and those rows are reported as added/removed. Pass `--key` for anything large.
+- Without a key, rows are paired by content bucketing: near-unique columns behave almost like a key, but a wholesale rewrite or a skewed distribution degrades to added/removed rather than "everything modified". Pass `--key` for anything large.
 - CSV cells are compared as text: no type inference, so `--tolerance` has no effect on CSV input.
 - Legacy `.xls` is not supported — save as `.xlsx` first (or `libreoffice --headless --convert-to xlsx`).
-- No three-way merge (`sheetmeld` covers that).
-- Row reordering is only reported when both sides have the same row set; with added or removed rows the reorder flag stays off.
+- No three-way merge.
+
+## Docs
+
+| Document | Contents | Reader |
+| --- | --- | --- |
+| [docs/usage.md](docs/usage.md) | every flag, exit codes, the five outputs, JSON fields, CI recipes, FAQ | users |
+| [docs/design.md](docs/design.md) | normalization rules, three-stage column matching, three alignment paths, complexity | anyone changing the algorithm |
+| [docs/api-contract.md](docs/api-contract.md) | frozen library signatures, JSON `schema_version`, CLI semantics | integrators |
+| [docs/releasing.md](docs/releasing.md) | release pipeline, tag policy, failure playbook, why no PyPI | maintainers |
+| [docs/strategy.md](docs/strategy.md) | why this is an open-source project and not a product | anyone curious about positioning |
+| [docs/workstreams.md](docs/workstreams.md) | file ownership and task cards for the parallel build (historical) | retrospective readers |
 
 ## Development
 
 ```bash
-python -m unittest discover -s tests -v
-python examples/make_demo.py
+python -m pip install -e ".[dev]"
+pre-commit install --install-hooks        # optional: ruff / mypy on commit
+
+ruff check . && ruff format --check . && mypy sheetdiff
+python -m unittest discover -s tests -v   # 128 tests
+coverage run -m unittest discover -s tests && coverage report   # threshold 88%
 ```
 
-Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md). Design rationale and thresholds: [docs/design.md](docs/design.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before sending a patch. Notes on changing a verdict rule live in [design.md](docs/design.md) §11.
 
 ## License
 
-Apache-2.0
+Apache-2.0 — see [LICENSE](LICENSE).

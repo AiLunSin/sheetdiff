@@ -1,11 +1,13 @@
 # 使用手册
 
+[← 返回 README](../README.md) · 相关：[design.md](design.md) · [api-contract.md](api-contract.md) · [releasing.md](releasing.md)
+
 面向「天天要跑这个命令」的人：参数、退出码、报告选型、CI 接线、踩坑对照。
 
 - 想知道**为什么**这么判定（阈值、算法、取舍）→ [design.md](design.md)
 - 想知道**接口稳定性**（库 API、JSON schema 冻结了什么）→ [api-contract.md](api-contract.md)
 
-本文所有命令都在仓库根目录执行，参数与版本以 `sheetdiff 0.2.0` 为准。
+本文所有命令都在仓库根目录执行，参数与版本以 `sheetdiff 0.4.0` 为准。
 
 ---
 
@@ -27,7 +29,7 @@ python -m sheetdiff examples/items_v1.xlsx examples/items_v2.xlsx \
 
 预期输出（就是 README 里那段，退出码 `1`）：
 
-```
+```text
 sheetdiff  items_v1.xlsx → items_v2.xlsx
 ──────────────────────────────────────────────────────────────────
 [有变更] 道具配置  行 +3 / -2 / ~14   列 +1 / -1 / ~1   单元格 14
@@ -148,7 +150,7 @@ python -m sheetdiff examples/items_v1.xlsx examples/items_v2.xlsx --config .shee
 python -m sheetdiff --each v1/ v2/ --config .sheetdiff.toml --html out/batch --json out/batch
 ```
 
-```
+```text
 sheetdiff --each  v1 → v2
 ──────────────────────────────────────────────────────────────────
 [1/2] items.xlsx  有变更 · 单元格 16 · 行 +4/-2/~16 · 列 +1/-1 · 结构变更

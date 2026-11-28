@@ -1,5 +1,7 @@
 # 定位：为什么 sheetdiff 是开源项目，不是产品
 
+[← 返回 README](../README.md) · 相关：[releasing.md](releasing.md) · [workstreams.md](workstreams.md)
+
 > 2026-11-28 修订。上一版把这里当成创业方向来写（团队版订阅 + 私有部署报价）。
 > 按可核查证据复盘后，那个判断是错的，本文替换掉旧结论。
 
