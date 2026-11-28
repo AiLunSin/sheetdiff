@@ -138,10 +138,10 @@ tag 允许带 `v` 前缀，也允许不带（`v0.4.0` 与 `0.4.0` 都比对成 `
 | 情况 | 处理 |
 | --- | --- |
 | verify 失败（版本/tag/测试/构建） | 什么都没发出去。删 tag 重打：`git tag -d v0.4.0 && git push origin :refs/tags/v0.4.0`，修好后重打 |
-| Release 作业失败（权限/API 报错） | 产物已经在 verify 的 artifact 里；手动补：`gh release create v0.4.0 dist/* --generate-notes` |
+| Release 作业失败（权限/API 报错） | 产物已经在 verify 的 artifact 里。`Create release` 步骤只花 1 秒就以 exit 1 结束，通常是 **gh 拿不到仓库上下文**（该 job 只下载 artifact、没 checkout，目录里没有 `.git`）——`release.yml` 里必须给 `GH_REPO`。修完删 tag 重打；也可以先手动补：`GH_REPO=owner/repo gh release create v0.4.0 dist/* --generate-notes` |
 | Release 页建出来了，但内容不对 | `gh release edit v0.4.0` 改说明，或删了重建。tag 本身不受影响 |
 | 包本身有 bug | 发新补丁版本。**不要重打已发布的 tag**（见 §2.4） |
-| 引用方装了坏版本 | 让他们改 `@v0.3.1`；这与 PyPI 的 `yank` 不同，旧 tag 不会自动失效，所以补丁版本要尽快发 |
+| 引用方装了坏版本 | 让他们改 `@v0.4.1`；这与 PyPI 的 `yank` 不同，旧 tag 不会自动失效，所以补丁版本要尽快发 |
 
 **没有「已发布包撤不回来」这一类事故了** —— 这正是放弃 PyPI 换来的最大好处：出错只影响
 GitHub 上的 Release 页和 tag，都可以改。
