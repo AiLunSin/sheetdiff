@@ -88,7 +88,7 @@ for sheet in result.sheets:
 ## 在 CI 里当门禁
 
 ```yaml
-- uses: <owner>/sheetdiff@main
+- uses: AiLunSin/sheetdiff@main
   with:
     base: config/base.xlsx
     target: config/pr.xlsx

@@ -37,7 +37,7 @@ github-release ── 建 Release，附上 sdist + wheel，生成发布说明
 | 字段 | 值 |
 | --- | --- |
 | PyPI Project Name | `sheetdiff` |
-| Owner | 你的 GitHub 用户名或组织名（与 `OWNER` 占位一致） |
+| Owner | `AiLunSin` |
 | Repository name | `sheetdiff` |
 | Workflow name | `release.yml` |
 | Environment name | `pypi` |
@@ -57,16 +57,16 @@ TestPyPI 是独立账号库，需要单独登录/注册。
 建议给 `pypi` 加 **Required reviewers**（自己即可）。这样 tag 推上去后，发布会停在审批那一步，
 留出「tag 打错了」的后悔时间。
 
-### 1.4 替换 `OWNER` 占位
+### 1.4 GitHub 链接里的 owner
 
-仓库里所有指向 GitHub 的链接还是占位，发布前替换（8 处：`pyproject.toml` 5 条 URL + 3 份文档里的 `uses:` 示例）：
+仓库链接已统一为 `AiLunSin`：`pyproject.toml` 里 5 条 URL，加上 `README.md`、
+`README.en.md`、`docs/usage.md` 和本文件 §4.1 的 `uses:` 示例。
+
+仓库转移或改名后，这些地方要一起改回来：
 
 ```bash
-grep -rn "OWNER\|<owner>" --include="*.toml" --include="*.md" .
+grep -rn "AiLunSin" --include="*.toml" --include="*.md" .
 ```
-
-- `pyproject.toml`：`Homepage` / `Source` / `Issues` / `Changelog` / `CI` 共 5 处 `OWNER`
-- `README.md`、`README.en.md`、`docs/usage.md` 里的 `uses: <owner>/sheetdiff@main` 示例
 
 `action.yml` 里没有硬编码 owner，`uses:` 由使用者自己写。
 
@@ -152,7 +152,7 @@ PyPI 只允许在**刚发布且无其他项目依赖**的情况下申请删除�
 仓库是 public 的前提下，直接引用即可：
 
 ```yaml
-- uses: OWNER/sheetdiff@v0.3.0   # 建议锁版本
+- uses: AiLunSin/sheetdiff@v0.3.0   # 建议锁版本
   with:
     base: config/base.xlsx
     target: config/pr.xlsx
@@ -254,7 +254,7 @@ python -m venv .tmp/rel/smoke
 
 ## 7. 还需要人工做的事
 
-- [ ] 替换 `OWNER` 占位（见 §1.4），否则 PyPI 页面上的链接全是死的。
+- [x] 替换 `OWNER` 占位（见 §1.4）——已统一为 `AiLunSin`。
 - [ ] PyPI / TestPyPI 各加一条 pending publisher（§1.1、§1.2）——**这一步只能在网页上做**。
 - [ ] 建 `pypi`、`testpypi` 两个 Environment，并给 `pypi` 加审批（§1.3）。
 - [ ] 用 TestPyPI 演练一次（§2.4）。

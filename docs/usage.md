@@ -340,7 +340,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: <owner>/sheetdiff@main
+      - uses: AiLunSin/sheetdiff@main
         id: sd
         with:
           base: config/base.xlsx

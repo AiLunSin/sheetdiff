@@ -120,7 +120,7 @@ for sheet in result.sheets:
 ## As a CI gate
 
 ```yaml
-- uses: <owner>/sheetdiff@main
+- uses: AiLunSin/sheetdiff@main
   with:
     base: config/base.xlsx
     target: config/pr.xlsx

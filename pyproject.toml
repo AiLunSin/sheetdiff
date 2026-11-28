@@ -52,13 +52,13 @@ release = ["build>=1.2", "twine>=5"]
 [project.scripts]
 sheetdiff = "sheetdiff.cli:main"
 
-# --- 发布前必须把 OWNER 换成真实的 GitHub 用户/组织名（见 docs/releasing.md）---
+# --- GitHub 链接统一指向 AiLunSin/sheetdiff（仓库转移或改名时见 docs/releasing.md §1.4）---
 [project.urls]
-Homepage = "https://github.com/OWNER/sheetdiff"
-Source = "https://github.com/OWNER/sheetdiff"
-Issues = "https://github.com/OWNER/sheetdiff/issues"
-Changelog = "https://github.com/OWNER/sheetdiff/blob/main/CHANGELOG.md"
-"CI" = "https://github.com/OWNER/sheetdiff/actions/workflows/ci.yml"
+Homepage = "https://github.com/AiLunSin/sheetdiff"
+Source = "https://github.com/AiLunSin/sheetdiff"
+Issues = "https://github.com/AiLunSin/sheetdiff/issues"
+Changelog = "https://github.com/AiLunSin/sheetdiff/blob/main/CHANGELOG.md"
+"CI" = "https://github.com/AiLunSin/sheetdiff/actions/workflows/ci.yml"
 
 # --- 工具配置：预置好，避免多个工作流争抢这个文件 ---
 [tool.ruff]
