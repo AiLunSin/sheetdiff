@@ -22,6 +22,9 @@
 
 ### Changed
 
+- 清掉 0.4.0 之前遗留的 `pypi` / `testpypi` environment（含 `pypi` 的 required reviewers 规则）
+  和 0.3.0 那次失败的 pypi 部署记录。发布链路早就不走 PyPI（见 [docs/releasing.md](docs/releasing.md) §6），
+  留着只会让人以为还有一段 OIDC 发布配置。
 - GitHub Actions 全部升到 Node 24 运行时：`checkout@v7`、`setup-python@v7`、
   `upload-artifact@v7`、`download-artifact@v8`。原来 pin 的 v4/v5 已被强制跑在 Node 24 上，
   每次 run 都挂一条 `Node.js 20 is deprecated` 告警，收紧之后会直接失败。

@@ -317,4 +317,7 @@ python -m venv .tmp/rel/smoke
 - [x] 决定分发方式。2026-11-28 定：不走 PyPI，见 §6。
 - [x] 首次正式发布后把 tag `v1` 指过去（§4.3），已指向 `v0.4.0`。
 - [x] 上架 Marketplace，2026-11-28 完成，见 §4.2。
+- [x] 清掉遗留的 `pypi` / `testpypi` environment（含 `pypi` 上的 required reviewers 规则），
+      以及 0.3.0 那次失败的 pypi 部署记录。现在仓库里 environments、deployments、secrets、
+      variables 都是空的。
 - [ ] 如果哪天出现「必须走包索引」的需求，按 §1.2 补 PyPI 配置并恢复 `release.yml` 的 publish 作业。
